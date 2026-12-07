@@ -57,7 +57,7 @@ import { borradorValido, Entrenamiento, rutinaEnRevision, rutinaVigente } from '
         <section class="aviso">
           <mat-icon>hourglass_top</mat-icon>
           <span>
-            {{ vigente() ? 'Tenés una rutina nueva' : 'Tu rutina' }} pendiente de revisión por tu entrenador
+            {{ vigente() ? 'Tenés una rutina nueva' : 'Tu rutina' }} pendiente de revisión en tu gimnasio
             (generada el {{ p.fechaAlta | date: 'dd/MM/yyyy' }}).
           </span>
         </section>

@@ -58,7 +58,7 @@ function crear(crear$: unknown, rol: Rol = 'AdministradorGimnasio', data: { id?:
 function completar(c: EjercicioFormDialog): void {
   c.form.setValue({
     nombre: 'Plancha con toalla', zonaObjetivo: 'Core', tipoEquipamientoId: 't-m', musculoPrincipal: 'Recto abdominal',
-    tipoMedida: 'Segundos', dificultad: 2, preparacion: '', ejecucion: 'Sostener la posición.',
+    sinergistas: '', estabilizadores: '', tipoMedida: 'Segundos', dificultad: 2, preparacion: '', ejecucion: 'Sostener la posición.',
   });
 }
 
@@ -84,6 +84,16 @@ describe('Formulario de ejercicio propio (Etapas 9a-2 y 9a-2b)', () => {
     c.guardar();
     expect(api.crear).toHaveBeenCalledWith(expect.objectContaining({ nombre: 'Plancha con toalla', tipoEquipamientoId: 't-m', preparacion: null }));
     expect(ref.close).toHaveBeenCalledWith(creado);
+  });
+
+  it('envía sinergistas y estabilizadores cuando se cargan, y null cuando quedan vacíos', () => {
+    const { c, api } = crear(of({ id: 'nuevo' }));
+    completar(c);
+    c.guardar();
+    expect(api.crear).toHaveBeenLastCalledWith(expect.objectContaining({ sinergistas: null, estabilizadores: null }));
+    c.form.patchValue({ sinergistas: 'Glúteo mayor', estabilizadores: 'Core' });
+    c.guardar();
+    expect(api.crear).toHaveBeenLastCalledWith(expect.objectContaining({ sinergistas: 'Glúteo mayor', estabilizadores: 'Core' }));
   });
 
   it('muestra el mensaje del servidor si rechaza el pedido', () => {

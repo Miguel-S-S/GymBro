@@ -78,6 +78,15 @@ export interface EjercicioFormDatos {
           @if (form.controls.musculoPrincipal.hasError('required')) { <mat-error>El músculo principal es obligatorio.</mat-error> }
         </mat-form-field>
         <div class="dos">
+          <mat-form-field><mat-label>Sinergistas (opcional)</mat-label>
+            <input matInput formControlName="sinergistas" [maxlength]="limites.textoLibre" />
+            <mat-hint>Músculos que ayudan, separados por coma</mat-hint>
+          </mat-form-field>
+          <mat-form-field><mat-label>Estabilizadores (opcional)</mat-label>
+            <input matInput formControlName="estabilizadores" [maxlength]="limites.textoLibre" />
+          </mat-form-field>
+        </div>
+        <div class="dos">
           <mat-form-field><mat-label>Tipo de medida</mat-label>
             <mat-select formControlName="tipoMedida">
               <mat-option value="Repeticiones">Repeticiones</mat-option>
@@ -138,6 +147,8 @@ export class EjercicioFormDialog {
     zonaObjetivo: ['', Validators.required],
     tipoEquipamientoId: ['', Validators.required],
     musculoPrincipal: ['', [Validators.required, Validators.maxLength(LIMITES_EJERCICIO.nombre)]],
+    sinergistas: ['', Validators.maxLength(LIMITES_EJERCICIO.textoLibre)],
+    estabilizadores: ['', Validators.maxLength(LIMITES_EJERCICIO.textoLibre)],
     tipoMedida: ['Repeticiones' as TipoMedida],
     dificultad: [1],
     preparacion: ['', Validators.maxLength(LIMITES_EJERCICIO.textoLibre)],
@@ -192,7 +203,7 @@ export class EjercicioFormDialog {
     this.autor.set(e.creadoPor ?? null);
     this.form.patchValue({
       nombre: e.nombre, zonaObjetivo: e.zonaObjetivo, tipoEquipamientoId: e.tipoEquipamientoId ?? '',
-      musculoPrincipal: e.musculoPrincipal, tipoMedida: e.tipoMedida ?? 'Repeticiones', dificultad: e.dificultad,
+      musculoPrincipal: e.musculoPrincipal, sinergistas: e.sinergistas ?? '', estabilizadores: e.estabilizadores ?? '', tipoMedida: e.tipoMedida ?? 'Repeticiones', dificultad: e.dificultad,
       preparacion: e.preparacion, ejecucion: e.ejecucion,
     });
   }
@@ -202,7 +213,7 @@ export class EjercicioFormDialog {
     if (this.form.invalid || faltaGimnasio) { this.form.markAllAsTouched(); this.gimnasio.markAsTouched(); return; }
     const v = this.form.getRawValue();
     const dto: EjercicioGimnasioRequest = {
-      ...v, preparacion: v.preparacion || null,
+      ...v, preparacion: v.preparacion || null, sinergistas: v.sinergistas || null, estabilizadores: v.estabilizadores || null,
       // Solo la plataforma indica el gimnasio (en el alta); el resto lo toma el servidor de la sesión.
       ...(this.eligeGimnasio ? { gimnasioId: this.gimnasio.value } : {}),
     };

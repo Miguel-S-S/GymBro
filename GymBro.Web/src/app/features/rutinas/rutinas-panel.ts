@@ -1,6 +1,7 @@
 import { DatePipe } from '@angular/common';
 import { Component, effect, inject, input, signal } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
+import { MatDialog } from '@angular/material/dialog';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatIconModule } from '@angular/material/icon';
 import { MatProgressBarModule } from '@angular/material/progress-bar';
@@ -10,12 +11,15 @@ import { PrescripcionesApi } from '../../core/api/prescripciones.api';
 import { NivelLimitacion, RutinaPendiente } from '../../core/models/acceso.models';
 import { mensajeDeError } from '../../core/util/api-error';
 import { etiquetaEstado } from '../../core/util/rutina-formato';
+import { RutinaEditorDialog, RutinaEditorDatos } from './rutina-editor-dialog';
 import { RutinaEjercicioCard } from './rutina-ejercicio-card';
 
 /**
  * Pestaña "Rutinas" del detalle de un socio: historial de prescripciones, generación de la rutina baseline y, desde la
  * Etapa 7d, limitaciones articulares y generación de la rutina del protocolo de piernas (sin recargar la pantalla).
  * Si el gimnasio exige revisión, la nueva rutina queda pendiente y se revisa en "Rutinas para revisar".
+ * Etapa 7c: armar una rutina a mano o editar una vigente (se arma una nueva a partir de ella); queda aprobada por quien
+ * la arma y fuera del estudio de progresión.
  */
 @Component({
   selector: 'app-rutinas-panel',
@@ -31,6 +35,18 @@ import { RutinaEjercicioCard } from './rutina-ejercicio-card';
       </div>
       <button mat-flat-button type="button" [disabled]="generando()" (click)="generar()">
         <mat-icon>auto_fix_high</mat-icon> Generar rutina
+      </button>
+    </section>
+
+    <section class="tarjeta acciones manual">
+      <div>
+        <h2>Rutina a mano</h2>
+        <p class="meta">
+          Elegí los ejercicios y su dosis. Queda aprobada por vos al guardarla y no se usa en el estudio de progresión.
+        </p>
+      </div>
+      <button mat-stroked-button type="button" class="armar" (click)="abrirEditor(null)">
+        <mat-icon>edit_note</mat-icon> Armar rutina
       </button>
     </section>
 
@@ -75,6 +91,9 @@ import { RutinaEjercicioCard } from './rutina-ejercicio-card';
           <header>
             <strong>{{ etiqueta(r.estado) }}</strong>
             <span class="meta">{{ r.fechaAlta | date: 'dd/MM/yyyy HH:mm' }} · origen: {{ r.origenGeneracion || '—' }}@if (r.protocoloVersion) { · {{ r.protocoloVersion }}, generación {{ r.numeroGeneracion }}}</span>
+            @if (editable(r)) {
+              <button mat-button type="button" class="editar" (click)="abrirEditor(r)"><mat-icon>edit</mat-icon> Editar</button>
+            }
           </header>
           @if (r.observaciones) { <p class="meta">{{ r.observaciones }}</p> }
           @for (e of r.ejercicios; track e.id) {
@@ -97,6 +116,7 @@ import { RutinaEjercicioCard } from './rutina-ejercicio-card';
 export class RutinasPanel {
   private readonly api = inject(PrescripcionesApi);
   private readonly snack = inject(MatSnackBar);
+  private readonly dialog = inject(MatDialog);
 
   readonly socioId = input.required<string>();
   readonly rutinas = signal<RutinaPendiente[]>([]);
@@ -157,6 +177,21 @@ export class RutinasPanel {
       },
       error: (e) => { this.snack.open(mensajeDeError(e), 'Cerrar', { duration: 8000 }); this.generandoPiernas.set(false); },
     });
+  }
+
+  /** Etapa 7c: se edita una rutina vigente (Aprobada o Editada); la pendiente se resuelve en la revisión. */
+  editable(r: RutinaPendiente): boolean {
+    return r.estado === 'Aprobada' || r.estado === 'Editada';
+  }
+
+  abrirEditor(base: RutinaPendiente | null): void {
+    const datos: RutinaEditorDatos = { socioId: this.socioId(), base };
+    this.dialog.open(RutinaEditorDialog, { data: datos, width: '640px', maxWidth: '100vw' })
+      .afterClosed().subscribe((nueva?: RutinaPendiente) => {
+        if (!nueva) return;
+        this.rutinas.update((l) => [nueva, ...l]);
+        this.snack.open('Rutina guardada y aprobada.', 'Cerrar', { duration: 5000 });
+      });
   }
 
   private cargar(socioId: string): void {

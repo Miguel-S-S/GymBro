@@ -1,7 +1,7 @@
 import { HttpClient } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { Observable } from 'rxjs';
-import { LimitacionesArticulares, RutinaPendiente } from '../models/acceso.models';
+import { LimitacionesArticulares, RutinaManualRequest, RutinaPendiente } from '../models/acceso.models';
 import { API_BASE_URL } from './api.config';
 
 /**
@@ -26,6 +26,14 @@ export class PrescripcionesApi {
   /** Etapa 7d: genera la rutina de piernas del protocolo (determinista, hasta 6 ejercicios de la lista curada). */
   generarPiernas(socioId: string): Observable<RutinaPendiente> {
     return this.http.post<RutinaPendiente>(`${this.base}/Socio/${socioId}/prescripciones/piernas`, {});
+  }
+
+  /**
+   * Etapa 7c: rutina armada a mano (también para editar una existente). Queda aprobada por quien la arma y excluida
+   * del estudio de progresión.
+   */
+  armarManual(socioId: string, rutina: RutinaManualRequest): Observable<RutinaPendiente> {
+    return this.http.post<RutinaPendiente>(`${this.base}/Socio/${socioId}/prescripciones/manual`, rutina);
   }
 
   /** Etapa 7d: limitaciones articulares del socio (rodilla y lumbar). */

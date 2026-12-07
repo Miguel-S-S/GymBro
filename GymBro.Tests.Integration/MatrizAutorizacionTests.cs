@@ -238,6 +238,8 @@ namespace GymBro.Tests.Integration
             Fila("POST", "/api/Socio/{B}/prescripciones/piernas", NoVisible,
                 (Trainer, 404, NoVisible + " (no asignado)"), (Socio, 404, NoVisible + " (ajeno)"));
             Fila("POST", "/api/Socio/{C}/prescripciones/piernas", NoVisible, (Dueno, 404, Tenant + " + " + NoVisible));
+            // Etapa 7c: solo celdas rechazadas por rol (los flujos y el 404 los cubre RutinaManualTests).
+            Fila("POST", "/api/Socio/{A}/prescripciones/manual", AttrPrescripciones, (Anonimo, 401, Fallback), (SuperAdmin, 403, null));
             Fila("GET", "/api/Socio/{A}/kpis-progresion", AttrKpis,
                 (Anonimo, 401, Fallback), (SuperAdmin, 403, null), (Dueno, 200, AccesoSocio), (Trainer, 200, AccesoSocio + " (asignado)"), (Socio, 200, AccesoSocio + " (propio)"));
             Fila("GET", "/api/Socio/{B}/kpis-progresion", NoVisible, (Trainer, 404, NoVisible + " (no asignado)"), (Socio, 404, NoVisible + " (ajeno)"));

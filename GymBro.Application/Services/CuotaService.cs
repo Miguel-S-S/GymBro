@@ -83,7 +83,7 @@ namespace GymBro.Application.Services
                 _cuotas.AgregarRango(nuevas);
                 if (!await _cuotas.GuardarCambiosAsync())
                     throw new ReglaNegocioException("Las cuotas de ese período se están generando desde otro pedido. Volvé a consultar la lista.");
-                await _auditoria.RegistrarAsync("GenerarCuotas", nameof(CuotaSocio), $"{request.Anio:D4}-{request.Mes:D2}",
+                await _auditoria.RegistrarAsync("GENERACION_CUOTAS", nameof(CuotaSocio), $"{request.Anio:D4}-{request.Mes:D2}",
                     $"Creadas {nuevas.Count}; existentes {conCuota.Count}; monto {request.Monto}; vencimiento {vencimiento:yyyy-MM-dd}");
             }
             return new GenerarCuotasResultadoDto { Creadas = nuevas.Count, Existentes = activos.Count - nuevas.Count };
@@ -104,7 +104,7 @@ namespace GymBro.Application.Services
             cuota.FechaPago = fecha;
             cuota.FechaModificacion = _reloj.GetUtcNow().UtcDateTime;
             await _cuotas.GuardarCambiosAsync();
-            await _auditoria.RegistrarAsync("RegistrarPagoCuota", nameof(CuotaSocio), cuota.Id.ToString(),
+            await _auditoria.RegistrarAsync("PAGO_CUOTA", nameof(CuotaSocio), cuota.Id.ToString(),
                 $"Período {cuota.Anio:D4}-{cuota.Mes:D2}; fecha de pago {fecha:yyyy-MM-dd}");
 
             var socio = await _socios.GetByIdAsync(cuota.SocioId);

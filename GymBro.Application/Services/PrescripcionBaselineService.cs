@@ -269,14 +269,26 @@ namespace GymBro.Application.Services
                 partes.Add("La matriz de recomendaciones no tiene filas: sin sugerencias adicionales.");
             else
             {
-                if (!string.IsNullOrWhiteSpace(matriz.CategoriaRutina)) partes.Add($"Categoría de rutina: {matriz.CategoriaRutina}.");
-                if (!string.IsNullOrWhiteSpace(matriz.RecomendacionGeneral)) partes.Add($"Recomendación: {matriz.RecomendacionGeneral}.");
-                if (!string.IsNullOrWhiteSpace(matriz.SugerenciaDieta)) partes.Add($"Dieta sugerida: {matriz.SugerenciaDieta}.");
+                // Pruebas manuales del 07/12/2026: la categoría y la sugerencia de dieta son texto libre del dataset (en inglés y
+                // sin validación profesional; la nutrición está fuera del alcance de la rutina), así que no se muestran. Solo se
+                // informa la orientación general, traducida.
+                var orientacion = OrientacionEnEspanol(matriz.RecomendacionGeneral);
+                if (orientacion is not null) partes.Add($"Orientación general del perfil: {orientacion}.");
             }
 
             var texto = string.Join(" ", partes);
             return texto.Length <= LongitudMaximaObservaciones ? texto : texto[..(LongitudMaximaObservaciones - 1)] + "…";
         }
+
+        /// <summary>Orientación general de la matriz (códigos del dataset) en español; un valor desconocido se muestra tal cual.</summary>
+        public static string? OrientacionEnEspanol(string? codigo) => codigo?.Trim() switch
+        {
+            null or "" => null,
+            "RUTINA_FUERZA_HIPERTROFIA" => "fuerza e hipertrofia",
+            "RUTINA_CARDIO_QUEMA_CALORICA" => "trabajo cardiovascular y gasto calórico",
+            "RUTINA_ADAPTADA_SALUD" => "rutina adaptada a condiciones de salud",
+            var otro => otro,
+        };
 
         private static RutinaPendienteDto Mapear(PrescripcionEntrenamiento p) => new()
         {

@@ -21,7 +21,7 @@ const ejecucion = (valor: number, unidad: string) => ({
   cantidadSeriesTotales: 1, cantidadSeriesEfectivas: 1, cantidadSeriesCalentamiento: 0,
   volumenTotalKg: 0, volumenEfectivoKg: 0, volumenCalentamientoKg: 0, detallesSeries: [serie(valor, true, unidad)],
 });
-const comparacionSeries = { series: { prescritas: 2, realizadasEfectivas: 1, diferencia: -1, mensaje: 'Faltaron 1 series' } };
+const comparacionSeries = { series: { prescritas: 2, realizadasEfectivas: 1, diferencia: -1 } };
 const COMPARACION: ComparacionSesion = {
   sesionId: 'ses1', prescripcionEntrenamientoId: 'p1',
   ejercicios: [
@@ -108,7 +108,7 @@ function ejercicioComparado(series: SerieDato[] | null, tipoMedida: 'Repeticione
   return {
     ejercicioId: 'ej-prensa', orden: 1, tipoMedida, prescripcion: PRENSA,
     // El veredicto anterior sigue en el contrato (obsoleto); la pantalla no debe mostrarlo.
-    comparacion: { series: { prescritas: 3, realizadasEfectivas: efectivas, diferencia: efectivas - 3, mensaje: 'Cumple objetivo' } },
+    comparacion: { series: { prescritas: 3, realizadasEfectivas: efectivas, diferencia: efectivas - 3 } },
     ejecucion: series === null ? null : {
       cantidadSeriesTotales: detalles.length, cantidadSeriesEfectivas: efectivas, cantidadSeriesCalentamiento: detalles.length - efectivas,
       volumenTotalKg: 0, volumenEfectivoKg: 0, volumenCalentamientoKg: 0, detallesSeries: detalles,

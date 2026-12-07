@@ -56,7 +56,7 @@ describe('SesionDetalle (personal): tipo de medida', () => {
 type SerieDato = [peso: number, reps: number, calentamiento?: boolean];
 const PRENSA = { seriesObjetivo: 3, repeticionesMinimas: 8, repeticionesMaximas: 12, rirObjetivo: 2, descansoObjetivoSegundos: 90 };
 
-function prensa(series: SerieDato[] | null, tipoMedida: 'Repeticiones' | 'Segundos' = 'Repeticiones', mensaje = 'Cumple objetivo') {
+function prensa(series: SerieDato[] | null, tipoMedida: 'Repeticiones' | 'Segundos' = 'Repeticiones') {
   const detalles = (series ?? []).map(([peso, reps, cal = false], i) => ({
     ordenSerie: i + 1, pesoLevantadoKg: peso, repeticiones: reps, rir: null, esCalentamiento: cal,
     tiempoDescansoSegundos: null, volumen: peso * reps,
@@ -67,8 +67,7 @@ function prensa(series: SerieDato[] | null, tipoMedida: 'Repeticiones' | 'Segund
   const efectivas = detalles.filter((d) => !d.esCalentamiento).length;
   return {
     ejercicioId: 'ej-prensa', orden: 1, tipoMedida, prescripcion: PRENSA,
-    // El veredicto anterior sigue en el contrato (obsoleto); la pantalla no debe mostrarlo.
-    comparacion: { series: { prescritas: 3, realizadasEfectivas: efectivas, diferencia: efectivas - 3, mensaje } },
+    comparacion: { series: { prescritas: 3, realizadasEfectivas: efectivas, diferencia: efectivas - 3 } },
     ejecucion: series === null ? null : {
       cantidadSeriesTotales: detalles.length, cantidadSeriesEfectivas: efectivas, cantidadSeriesCalentamiento: detalles.length - efectivas,
       volumenTotalKg: 0, volumenEfectivoKg: 0, volumenCalentamientoKg: 0, detallesSeries: detalles,
@@ -100,20 +99,20 @@ describe('SesionDetalle (Dueño y Personal Trainer): indicadores de cumplimiento
   });
 
   it('4 series con objetivo 3: "Series: 4 de 3" y sin "Excedieron 1 series"', async () => {
-    const t = await textoPersonal(prensa([[50, 10], [50, 10], [50, 9], [50, 8]], 'Repeticiones', 'Excedieron 1 series'));
+    const t = await textoPersonal(prensa([[50, 10], [50, 10], [50, 9], [50, 8]]));
     expect(t).toContain('Series: 4 de 3');
     expect(t).toContain('Repeticiones en rango: 4 de 4 series');
     expect(t).not.toMatch(/excedieron|cumple objetivo/i);
   });
 
   it('2 series con objetivo 3: "Series: 2 de 3" y sin "Faltaron 1 series"', async () => {
-    const t = await textoPersonal(prensa([[50, 10], [50, 9]], 'Repeticiones', 'Faltaron 1 series'));
+    const t = await textoPersonal(prensa([[50, 10], [50, 9]]));
     expect(t).toContain('Series: 2 de 3');
     expect(t).not.toMatch(/faltaron/i);
   });
 
   it('ejercicio prescrito sin ejecutar: "Series: 0 de 3" y sin indicador de repeticiones', async () => {
-    const t = await textoPersonal(prensa(null, 'Repeticiones', 'Faltaron 3 series'));
+    const t = await textoPersonal(prensa(null));
     expect(t).toContain('Series: 0 de 3');
     expect(t).not.toContain('en rango');
     expect(t).toContain('Este ejercicio estaba prescrito pero no se ejecutó.');

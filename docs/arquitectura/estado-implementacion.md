@@ -27,6 +27,16 @@
 | CI sintácticamente válida | `.github/workflows/ci.yml` | `etapa13-ci-validacion.txt` (no se ejecutó en GitHub) |
 | Configuración del compose válida | `docker-compose.full.yml` | `etapa13-compose-config.txt` |
 
+## Correcciones posteriores al cierre (07/12/2026, pruebas manuales)
+
+| Corrección | Dónde | Verificación |
+|---|---|---|
+| Dos generaciones simultáneas (limitación L2 de la 7d) responden 409 con mensaje propio en lugar de 500 | `ManejadorExcepciones` | `ManejadorExcepcionesTests` |
+| Auditoría de cuotas con el mismo formato que el resto (`GENERACION_CUOTAS`, `PAGO_CUOTA`) | `CuotaService` | `AsistenciaCuotasTests` |
+| Observación de la rutina baseline sin texto libre del dataset en inglés ni sugerencia de dieta; orientación general traducida | `PrescripcionBaselineService.OrientacionEnEspanol` | `PrescripcionBaselineServiceTests` |
+| Retiro de `ComparacionSeriesDto.Mensaje` (propuesta P-8e-1) | `SesionEntrenamientoService`, `sesion.models.ts` | `SesionEntrenamientoServiceTests`, `sesion-detalle.spec.ts` |
+| Campos de sinergistas y estabilizadores en el formulario de ejercicio propio; perfil de inicio `GymBro.slnLaunch`; texto de revisión pendiente sin mencionar al entrenador; retiro de `WeatherForecastController` | Cliente y raíz de la solución | `ejercicio-form-dialog.spec.ts` (PR #1) |
+
 ## Parcial
 
 | Funcionalidad | Qué falta | Referencia |
@@ -40,7 +50,6 @@
 | Funcionalidad | Motivo | Referencia |
 |---|---|---|
 | Aplicar una sugerencia de sustituto (reemplazo y rutina `Editada`) | Choca con el modelo de revisión aprobado; se detuvo y se propusieron tres opciones | `etapa-9b2-informe.md` |
-| Retiro de `ComparacionSeriesDto.Mensaje` | Cambio de contrato público en una etapa sin cambios de API | `etapa-8e-informe.md` (P-8e-1) |
 
 ## Pendiente (acciones externas)
 

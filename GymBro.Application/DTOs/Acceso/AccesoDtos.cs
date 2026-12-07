@@ -173,6 +173,32 @@
         public Guid? EjercicioId { get; set; }
     }
 
+    /// <summary>
+    /// Etapa 7c (aprobada el 19/11/2026): rutina armada a mano por el Personal Trainer, el Dueño o el propio Socio. Queda
+    /// aprobada por quien la arma y excluida del estudio de progresión. Editar una rutina existente es armar una nueva a
+    /// partir de ella (<see cref="BasadaEnPrescripcionId"/>): la anterior y sus sesiones no se tocan.
+    /// </summary>
+    public class RutinaManualRequest
+    {
+        /// <summary>Rutina del mismo socio que se tomó como punto de partida (opcional, solo para trazabilidad).</summary>
+        public Guid? BasadaEnPrescripcionId { get; set; }
+        public string? Observaciones { get; set; }
+        /// <summary>Ejercicios en el orden en que se hacen.</summary>
+        public List<LineaRutinaManualDto> Ejercicios { get; set; } = new();
+    }
+
+    public class LineaRutinaManualDto
+    {
+        public Guid EjercicioId { get; set; }
+        public int SeriesObjetivo { get; set; }
+        /// <summary>Segundos si el ejercicio se mide en segundos (Etapa 9a-1).</summary>
+        public int RepeticionesMinimas { get; set; }
+        public int RepeticionesMaximas { get; set; }
+        public int? RIRObjetivo { get; set; }
+        public int DescansoObjetivoSegundos { get; set; }
+        public string? Observaciones { get; set; }
+    }
+
     public class RevisarRutinaRequest
     {
         /// <summary>Aprobada, Editada o Rechazada.</summary>

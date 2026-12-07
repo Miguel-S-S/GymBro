@@ -37,6 +37,7 @@
 | Retiro de `ComparacionSeriesDto.Mensaje` (propuesta P-8e-1) | `SesionEntrenamientoService`, `sesion.models.ts` | `SesionEntrenamientoServiceTests`, `sesion-detalle.spec.ts` |
 | Campos de sinergistas y estabilizadores en el formulario de ejercicio propio; perfil de inicio `GymBro.slnLaunch`; texto de revisión pendiente sin mencionar al entrenador; retiro de `WeatherForecastController` | Cliente y raíz de la solución | `ejercicio-form-dialog.spec.ts` (PR #1) |
 | Etapa 9b-3: aplicar un sustituto como ajuste de la decisión `Editada` (opción 1 del 28/11/2026). El revisor elige "Usar este sustituto" y confirma con "Guardar cambios"; el servidor exige ejercicio visible para el gimnasio del socio, activo, con equipamiento declarado, que no esté ya en la rutina y que no agregue violaciones R-LIM; no se admite en el protocolo de piernas; la auditoría `REVISION_RUTINA` registra el cambio | `RevisionPrescripcionService`, `revisiones-pendientes.ts`, `sustitutos-panel.ts` | `AplicarSustitutoTests`, `revisiones-pendientes.spec.ts`, `sustitutos-panel.spec.ts` |
+| Etapa 7c: armado y edición manual de rutinas por el Personal Trainer asignado, el Dueño y el propio Socio (`POST /api/Socio/{id}/prescripciones/manual`). Queda `Aprobada` por quien la arma, con su traza de revisión, origen `MANUAL` y `ExcluidaEstudio`; editar arma una rutina nueva a partir de otra (la anterior y sus sesiones no cambian). Rechaza valores imposibles, repetidos y ejercicios no disponibles o sin equipamiento; los límites R-LIM advierten y quedan registrados. La revisión muestra rol, tempo y carga sugerida del protocolo (limitación L1 de la 7d) | `RutinaManualService`, `rutina-editor-dialog.ts`, `rutinas-panel.ts`, `mi-rutina.ts` | `RutinaManualTests`, `rutina-editor-dialog.spec.ts` |
 
 ## Parcial
 
@@ -50,7 +51,7 @@
 
 | Funcionalidad | Motivo | Referencia |
 |---|---|---|
-| Armado y edición manual de rutinas por Personal Trainer, Dueño y Socio (Etapa 7c, aprobada el 19/11/2026) | Pendiente de implementación | Decisión del 19/11/2026 |
+| Dueño con varios gimnasios (el rol lo exige; `Usuario` tiene un solo `GimnasioId`) | Pendiente de diseño e implementación | Instrucciones del proyecto, roles |
 
 ## Pendiente (acciones externas)
 
@@ -78,4 +79,4 @@
 - Análisis dentro de cada socio (medidas repetidas o modelos mixtos) en la aplicación de análisis.
 - Analítica con datos reales, tras una revisión legal y ética (consentimiento, Ley 25.326).
 - Flujo de despliegue en Azure (no ejecutado; correspondencia en `docs/despliegue.md`).
-- Edición de líneas del protocolo de piernas por línea en la pantalla de revisión (limitación L1 de la 7d).
+- Edición de líneas del protocolo de piernas por línea en la pantalla de revisión (la L1 de la 7d se resolvió en la 7c solo para mostrar rol, tempo y carga sugerida).

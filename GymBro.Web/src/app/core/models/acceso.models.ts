@@ -93,6 +93,25 @@ export interface RutinaPendiente {
   numeroGeneracion?: number | null;
 }
 
+/** Etapa 7c: una línea de una rutina armada a mano, en el orden en que se hace. */
+export interface LineaRutinaManual {
+  ejercicioId: string;
+  seriesObjetivo: number;
+  /** Segundos si el ejercicio se mide en segundos. */
+  repeticionesMinimas: number;
+  repeticionesMaximas: number;
+  rirObjetivo: number | null;
+  descansoObjetivoSegundos: number;
+  observaciones?: string | null;
+}
+
+/** Etapa 7c: rutina armada a mano. Editar una rutina es armar una nueva a partir de ella (basadaEnPrescripcionId). */
+export interface RutinaManualRequest {
+  basadaEnPrescripcionId?: string | null;
+  observaciones?: string | null;
+  ejercicios: LineaRutinaManual[];
+}
+
 export type DecisionRevision = 'Aprobada' | 'Editada' | 'Rechazada';
 
 export interface AjusteEjercicio {

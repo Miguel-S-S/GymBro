@@ -1,3 +1,4 @@
+using GymBro.Application.DTOs.Acceso;
 using GymBro.Application.Services;
 using GymBro.Domain.Enums;
 using Microsoft.AspNetCore.Authorization;
@@ -16,11 +17,14 @@ namespace GymBro.Api.Controllers
     {
         private readonly IPrescripcionBaselineService _baseline;
         private readonly IPrescripcionPiernasService _piernas;
+        private readonly IRutinaManualService _manual;
 
-        public PrescripcionesController(IPrescripcionBaselineService baseline, IPrescripcionPiernasService piernas)
+        public PrescripcionesController(IPrescripcionBaselineService baseline, IPrescripcionPiernasService piernas,
+            IRutinaManualService manual)
         {
             _baseline = baseline;
             _piernas = piernas;
+            _manual = manual;
         }
 
         /// <summary>
@@ -46,6 +50,17 @@ namespace GymBro.Api.Controllers
         public async Task<IActionResult> GenerarPiernas(Guid socioId)
         {
             var rutina = await _piernas.GenerarAsync(socioId);
+            return Created($"api/Socio/{socioId}/prescripciones", rutina);
+        }
+
+        /// <summary>
+        /// Etapa 7c: rutina armada a mano (también para editar una existente, que se toma como punto de partida). Queda
+        /// aprobada por quien la arma (Personal Trainer asignado, Dueño o el propio Socio) y excluida del estudio.
+        /// </summary>
+        [HttpPost("manual")]
+        public async Task<IActionResult> ArmarManual(Guid socioId, [FromBody] RutinaManualRequest request)
+        {
+            var rutina = await _manual.ArmarAsync(socioId, request);
             return Created($"api/Socio/{socioId}/prescripciones", rutina);
         }
     }

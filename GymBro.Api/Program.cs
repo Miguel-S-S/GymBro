@@ -73,6 +73,7 @@ builder.Services.AddScoped<ISugerenciaSustitutosService, SugerenciaSustitutosSer
 builder.Services.AddSingleton(builder.Configuration.GetSection("Baseline").Get<BaselineConfig>() ?? new BaselineConfig());
 builder.Services.AddScoped<IBaselineRepository, BaselineRepository>();
 builder.Services.AddScoped<IPrescripcionBaselineService, PrescripcionBaselineService>();
+builder.Services.AddScoped<IRutinaManualService, RutinaManualService>();
 
 // Etapa 8b: bienestar diario. Reloj inyectable (TimeProvider) para calcular el día local y poder probarlo.
 builder.Services.AddSingleton(TimeProvider.System);

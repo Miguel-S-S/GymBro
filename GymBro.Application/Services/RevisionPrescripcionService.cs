@@ -221,31 +221,16 @@ namespace GymBro.Application.Services
             }
         }
 
-        private RutinaPendienteDto Mapear(PrescripcionEntrenamiento p) => new()
+        /// <summary>
+        /// Mismo mapeo que el historial (incluye rol, grupo, tempo y carga sugerida de las líneas del protocolo de
+        /// piernas: limitación L1 de la 7d, resuelta en la 7c) más las advertencias de límites para el revisor.
+        /// </summary>
+        private RutinaPendienteDto Mapear(PrescripcionEntrenamiento p)
         {
-            Id = p.Id,
-            SocioId = p.SocioId,
-            NombreSocio = p.Socio?.NombreCompleto ?? string.Empty,
-            OrigenGeneracion = p.OrigenGeneracion,
-            Observaciones = p.Observaciones,
-            Estado = p.Estado.ToString(),
-            FechaAlta = p.FechaAlta,
-            Ejercicios = p.EjerciciosPrescritos.OrderBy(e => e.Orden).Select(e => new RutinaEjercicioDto
-            {
-                Id = e.Id,
-                EjercicioId = e.EjercicioId,
-                Orden = e.Orden,
-                Ejercicio = e.Ejercicio?.Nombre ?? string.Empty,
-                SeriesObjetivo = e.SeriesObjetivo,
-                RepeticionesMinimas = e.RepeticionesMinimas,
-                RepeticionesMaximas = e.RepeticionesMaximas,
-                TipoMedida = (e.Ejercicio?.TipoMedida ?? TipoMedida.Repeticiones).ToString(),
-                RIRObjetivo = e.RIRObjetivo,
-                DescansoObjetivoSegundos = e.DescansoObjetivoSegundos,
-                Observaciones = e.Observaciones
-            }).ToList(),
-            AdvertenciasLimites = _validador.Validar(p, p.Socio?.Nivel)
-                .Select(v => new ViolacionLimiteDto { Codigo = v.Codigo, Mensaje = v.Mensaje, Orden = v.Orden }).ToList()
-        };
+            var dto = RutinaMapeo.Mapear(p);
+            dto.AdvertenciasLimites = _validador.Validar(p, p.Socio?.Nivel)
+                .Select(v => new ViolacionLimiteDto { Codigo = v.Codigo, Mensaje = v.Mensaje, Orden = v.Orden }).ToList();
+            return dto;
+        }
     }
 }

@@ -45,6 +45,14 @@ namespace GymBro.Infrastructure.Repositories
             return rutina;
         }
 
+        public async Task CambiarEjercicioAsync(PrescripcionEjercicio linea, Guid ejercicioId)
+        {
+            // Con seguimiento (como EjerciciosDeHistorial): una instancia sin seguimiento se tomaría como nueva al guardar.
+            var nuevo = await _context.Ejercicios.IgnoreQueryFilters().FirstAsync(e => e.Id == ejercicioId);
+            linea.EjercicioId = ejercicioId;
+            linea.Ejercicio = nuevo;
+        }
+
         public async Task AddRevisionAsync(RevisionPrescripcion revision)
         {
             await _context.RevisionesPrescripcion.AddAsync(revision);

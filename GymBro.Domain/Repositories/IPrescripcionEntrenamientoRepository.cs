@@ -14,6 +14,12 @@ namespace GymBro.Domain.Repositories
         Task<IEnumerable<PrescripcionEntrenamiento>> GetPendientesDeRevisionAsync();
         Task<PrescripcionEntrenamiento?> GetForRevisionAsync(Guid id);
         Task AddRevisionAsync(RevisionPrescripcion revision);
+
+        /// <summary>
+        /// Etapa 9b-3: cambia el ejercicio de una línea con seguimiento (rutina leída con GetForRevisionAsync) y deja su
+        /// navegación apuntando al ejercicio nuevo, para validar y responder con los datos actualizados.
+        /// </summary>
+        Task CambiarEjercicioAsync(PrescripcionEjercicio linea, Guid ejercicioId);
         Task SaveChangesAsync();
     }
 }

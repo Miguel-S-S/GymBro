@@ -24,6 +24,14 @@ builder.Services.AddHttpClient<IIaService, IaService>(client =>
     client.BaseAddress = new Uri(builder.Configuration["Ia:UrlBase"] ?? "http://127.0.0.1:8000");
 });
 
+// Etapa 9b-2: sustitutos con el modelo de lenguaje local (GymBro.IA /sugerir-sustitutos/). La generación puede tardar
+// más que un embedding: tiempo máximo configurable (Ia:TiempoMaximoGeneracionSegundos, 60 por defecto).
+builder.Services.AddHttpClient<IGeneradorSustitutos, GeneradorSustitutosIa>(client =>
+{
+    client.BaseAddress = new Uri(builder.Configuration["Ia:UrlBase"] ?? "http://127.0.0.1:8000");
+    client.Timeout = TimeSpan.FromSeconds(builder.Configuration.GetValue<int?>("Ia:TiempoMaximoGeneracionSegundos") ?? 60);
+});
+
 // Add services to the container.
 builder.Services.AddDbContext<GymBroDbContext>(options =>
     options.UseNpgsql(builder.Configuration.GetConnectionString("DefaultConnection"),
@@ -61,6 +69,7 @@ builder.Services.AddScoped<IGimnasioService, GimnasioService>();
 builder.Services.AddScoped<IPersonalService, PersonalService>();
 builder.Services.AddScoped<IVinculacionService, VinculacionService>();
 builder.Services.AddScoped<IRevisionPrescripcionService, RevisionPrescripcionService>();
+builder.Services.AddScoped<ISugerenciaSustitutosService, SugerenciaSustitutosService>();
 builder.Services.AddSingleton(builder.Configuration.GetSection("Baseline").Get<BaselineConfig>() ?? new BaselineConfig());
 builder.Services.AddScoped<IBaselineRepository, BaselineRepository>();
 builder.Services.AddScoped<IPrescripcionBaselineService, PrescripcionBaselineService>();
@@ -83,6 +92,37 @@ builder.Services.AddScoped<IAlertaSeguridadRepository, AlertaSeguridadRepository
 builder.Services.AddScoped<IValidadorPrescripcionService, ValidadorPrescripcionService>();
 builder.Services.AddScoped<IReglasSeguridadService, ReglasSeguridadService>();
 builder.Services.AddScoped<IAlertasService, AlertasService>();
+
+// Etapa 7d: protocolo de piernas (generación determinista), limitaciones articulares y KPIs. Parámetros en
+// "ProtocoloPiernas" (valores por defecto en código; provisionales, sin validación clínica).
+builder.Services.AddSingleton(builder.Configuration.GetSection("ProtocoloPiernas").Get<ProtocoloPiernasConfig>() ?? new ProtocoloPiernasConfig());
+builder.Services.AddScoped<IProtocoloPiernasRepository, ProtocoloPiernasRepository>();
+builder.Services.AddScoped<IPrescripcionPiernasService, PrescripcionPiernasService>();
+builder.Services.AddScoped<ILimitacionesArticularesService, LimitacionesArticularesService>();
+builder.Services.AddScoped<IKpiProgresionRepository, KpiProgresionRepository>();
+builder.Services.AddScoped<IKpiProgresionService, KpiProgresionService>();
+
+// Etapa 11: asistencia (QR firmado de corta duración) y cuotas. La clave del QR es un secreto (user-secrets o
+// Asistencia__ClaveQr); sin clave el QR queda deshabilitado y el registro manual sigue disponible.
+builder.Services.AddSingleton(builder.Configuration.GetSection(AsistenciaConfig.Seccion).Get<AsistenciaConfig>() ?? new AsistenciaConfig());
+builder.Services.AddScoped<IAsistenciaRepository, AsistenciaRepository>();
+builder.Services.AddScoped<ICuotaRepository, CuotaRepository>();
+builder.Services.AddScoped<IAsistenciaService, AsistenciaService>();
+builder.Services.AddScoped<ICuotaService, CuotaService>();
+
+// Etapa 7e: modo generador sintético (herramienta de desarrollo). Solo con la opción explícita y en Development; en ese
+// modo la API no atiende pedidos HTTP: reemplaza la identidad y el reloj por los simulados, genera o elimina y termina.
+var modoSintetico = GymBro.Infrastructure.Sintetico.ModoSintetico.Solicitado(args);
+if (modoSintetico)
+{
+    if (!builder.Environment.IsDevelopment())
+    {
+        Console.Error.WriteLine("El generador sintético solo se ejecuta en el entorno Development.");
+        Environment.ExitCode = 2;
+        return;
+    }
+    GymBro.Infrastructure.Sintetico.ModoSintetico.AgregarModoSintetico(builder.Services);
+}
 
 builder.Services.Configure<JwtOptions>(builder.Configuration.GetSection(JwtOptions.Seccion));
 var jwt = builder.Configuration.GetSection(JwtOptions.Seccion).Get<JwtOptions>() ?? new JwtOptions();
@@ -125,6 +165,9 @@ builder.Services.AddRateLimiter(o =>
 builder.Services.AddExceptionHandler<ManejadorExcepciones>();
 builder.Services.AddProblemDetails();
 
+// Etapa 13: comprobacion de salud anonima para los contenedores (GET /salud; sin datos).
+builder.Services.AddHealthChecks();
+
 builder.Services.AddControllers();
 builder.Services.AddEndpointsApiExplorer();
 builder.Services.AddSwaggerGen();
@@ -166,6 +209,13 @@ using (var scope = app.Services.CreateScope())
     // Etapa 9a-2: tipos globales de equipamiento y su asignación a los ejercicios globales (todos los entornos).
     await EquipamientoSeeder.SeedAsync(context);
 
+    // Etapa 7d: el catálogo del protocolo de piernas lo siembra la migración solo donde existen los 10 ejercicios
+    // curados. Si falta algún grupo o fila, se advierte (el generador falla con un mensaje que indica el grupo).
+    var faltantesPiernas = await VerificacionProtocoloPiernas.DescribirFaltantesAsync(context,
+        services.GetRequiredService<GymBro.Domain.Rules.ProtocoloPiernasConfig>());
+    if (faltantesPiernas is not null)
+        app.Logger.LogWarning("Protocolo de piernas incompleto: {Detalle}", faltantesPiernas);
+
     await AccesoSeeder.SeedSuperAdministradorAsync(context, services.GetRequiredService<IHasheadorContrasena>(),
         app.Configuration["SuperAdmin:Email"], app.Configuration["SuperAdmin:Password"]);
 
@@ -176,6 +226,12 @@ using (var scope = app.Services.CreateScope())
             app.Configuration["DemoData:UrlFront"] ?? "http://localhost:4200",
             app.Configuration[DemoSeeder.ClavePassword]); // secreto: user-secrets (Etapa 8c, T9)
     }
+}
+
+if (modoSintetico)
+{
+    Environment.ExitCode = await GymBro.Infrastructure.Sintetico.ModoSintetico.EjecutarAsync(app.Services, args, Console.WriteLine);
+    return;
 }
 
 // Configure the HTTP request pipeline.
@@ -193,6 +249,7 @@ app.UseAuthentication();
 app.UseAuthorization();
 
 app.MapControllers();
+app.MapHealthChecks("/salud").AllowAnonymous();
 
 app.Run();
 

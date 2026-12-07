@@ -51,7 +51,17 @@ namespace GymBro.Tests.Integration
         private const string EjercicioNoVisible = "EjercicioGimnasioService: ejercicio no visible -> RecursoNoEncontrado (T7)";
         private const string TipoNoVisible = "EquipamientoService: tipo no visible -> RecursoNoEncontrado (T7)";
         private const string CuerpoInvalido = "validación del cuerpo vacío -> ReglaNegocio (400), sin efectos";
-        private const string AttrAlertas = "AlertasController: [Authorize(AdministradorGimnasio,Entrenador,Socio)] (Etapa 10a; datos de salud)";
+        private const string AttrLimitaciones = "LimitacionesArticularesController: [Authorize(AdministradorGimnasio,Entrenador,Socio)] (Etapa 7d; datos de salud)";
+        private const string AttrKpis = "KpisProgresionController: [Authorize(AdministradorGimnasio,Entrenador,Socio)] (Etapa 7d; datos de salud)";
+        private const string AttrAlertas ="AlertasController: [Authorize(AdministradorGimnasio,Entrenador,Socio)] (Etapa 10a; datos de salud)";
+
+        private const string AttrAsistenciaQr = "AsistenciaController.GenerarQr: [Authorize(Roles = Socio)] (Etapa 11)";
+        private const string AttrAsistenciaRegistro = "AsistenciaController: [Authorize(Roles = PersonalGimnasio)] en la acción (Etapa 11)";
+        private const string AttrAsistenciaLectura = "AsistenciaController.DelDia: [Authorize(SuperAdministrador,AdministradorGimnasio,Entrenador)] (Etapa 11)";
+        private const string AttrCuotasDueno = "CuotasController: [Authorize(Roles = AdministradorGimnasio)] en la acción (Etapa 11)";
+        private const string AttrCuotasLectura = "CuotasController: [Authorize(SuperAdministrador,AdministradorGimnasio)] en la acción (Etapa 11)";
+        private const string AttrCuotasSocio = "CuotasController.Mias: [Authorize(Roles = Socio)] (Etapa 11)";
+        private const string CodigoInvalido = "AsistenciaService: token vacío -> ReglaNegocio (400), sin efectos";
 
         public static TheoryData<string, string, string, int, string> Celdas()
         {
@@ -91,6 +101,10 @@ namespace GymBro.Tests.Integration
             Fila("GET", "/api/revisiones/pendientes", AttrRevisiones,
                 (Anonimo, 401, Fallback), (SuperAdmin, 403, null), (Dueno, 200, null), (Trainer, 200, null), (Socio, 403, null));
             Fila("POST", "/api/revisiones/{X}", AttrRevisiones, (Anonimo, 401, Fallback), (SuperAdmin, 403, null), (Socio, 403, null));
+            // Etapa 9b-2: sugerencia de sustitutos (datos de salud de la rutina: la plataforma no accede).
+            Fila("POST", "/api/revisiones/{X}/lineas/{X}/sustitutos", AttrRevisiones,
+                (Anonimo, 401, Fallback), (SuperAdmin, 403, null), (Socio, 403, null),
+                (Dueno, 400, CuerpoInvalido + " (motivo vacío)"), (Trainer, 400, CuerpoInvalido + " (motivo vacío)"));
 
             // ---- Sesiones ----
             Fila("GET", "/api/Sesiones?socioId={A}", AttrSesiones,
@@ -140,6 +154,10 @@ namespace GymBro.Tests.Integration
                 (Anonimo, 401, Fallback), (SuperAdmin, 200, null), (Dueno, 200, null), (Trainer, 200, null), (Socio, 200, null));
             Fila("GET", "/api/Ejercicios/zonas", "EjerciciosController: FallbackPolicy (usuario autenticado)",
                 (Anonimo, 401, Fallback), (SuperAdmin, 200, null));
+
+            // ---- Etapa 9b-1: búsqueda semántica por POST (sin datos de salud). Cuerpo vacío -> 400 sin llamar a la IA. ----
+            Fila("POST", "/api/Ejercicios/busqueda-inteligente", "EjerciciosController.BuscarConIAPost: FallbackPolicy (usuario autenticado)",
+                (Anonimo, 401, Fallback), (SuperAdmin, 400, CuerpoInvalido), (Dueno, 400, CuerpoInvalido), (Trainer, 400, CuerpoInvalido), (Socio, 400, CuerpoInvalido));
 
             // ---- Etapa 9a-2 y 9a-2b: ejercicios propios (D2: plataforma; D4: el Personal Trainer propone) ----
             // Solo celdas sin efectos: cuerpo vacío (400) o recurso inexistente (404). Los flujos permitidos los cubren
@@ -207,6 +225,53 @@ namespace GymBro.Tests.Integration
             Fila("GET", "/api/alertas?socioId={C}", NoVisible, (Dueno, 404, Tenant + " + " + NoVisible));
             Fila("PUT", "/api/alertas/{X}/vista", AttrAlertas,
                 (Anonimo, 401, Fallback), (SuperAdmin, 403, null), (Dueno, 404, "AlertasService: alerta no visible"), (Trainer, 404, "AlertasService: alerta no visible"), (Socio, 404, "AlertasService: alerta no visible"));
+
+            // ---- Etapa 7d: protocolo de piernas, limitaciones articulares y KPIs (datos de salud) ----
+            Fila("GET", "/api/Socio/{A}/limitaciones-articulares", AttrLimitaciones,
+                (Anonimo, 401, Fallback), (SuperAdmin, 403, null), (Dueno, 200, AccesoSocio), (Trainer, 200, AccesoSocio + " (asignado)"), (Socio, 200, AccesoSocio + " (propio)"));
+            Fila("GET", "/api/Socio/{B}/limitaciones-articulares", NoVisible, (Trainer, 404, NoVisible + " (no asignado)"), (Socio, 404, NoVisible + " (ajeno)"));
+            Fila("GET", "/api/Socio/{C}/limitaciones-articulares", NoVisible, (Dueno, 404, Tenant + " + " + NoVisible));
+            Fila("PUT", "/api/Socio/{A}/limitaciones-articulares", AttrLimitaciones, (Anonimo, 401, Fallback), (SuperAdmin, 403, null));
+            Fila("PUT", "/api/Socio/{B}/limitaciones-articulares", NoVisible, (Trainer, 404, NoVisible + " (no asignado)"), (Socio, 404, NoVisible + " (ajeno)"));
+            Fila("PUT", "/api/Socio/{C}/limitaciones-articulares", NoVisible, (Dueno, 404, Tenant + " + " + NoVisible));
+            Fila("POST", "/api/Socio/{A}/prescripciones/piernas", AttrPrescripciones, (Anonimo, 401, Fallback), (SuperAdmin, 403, null));
+            Fila("POST", "/api/Socio/{B}/prescripciones/piernas", NoVisible,
+                (Trainer, 404, NoVisible + " (no asignado)"), (Socio, 404, NoVisible + " (ajeno)"));
+            Fila("POST", "/api/Socio/{C}/prescripciones/piernas", NoVisible, (Dueno, 404, Tenant + " + " + NoVisible));
+            Fila("GET", "/api/Socio/{A}/kpis-progresion", AttrKpis,
+                (Anonimo, 401, Fallback), (SuperAdmin, 403, null), (Dueno, 200, AccesoSocio), (Trainer, 200, AccesoSocio + " (asignado)"), (Socio, 200, AccesoSocio + " (propio)"));
+            Fila("GET", "/api/Socio/{B}/kpis-progresion", NoVisible, (Trainer, 404, NoVisible + " (no asignado)"), (Socio, 404, NoVisible + " (ajeno)"));
+            Fila("GET", "/api/Socio/{C}/kpis-progresion", NoVisible, (Dueno, 404, Tenant + " + " + NoVisible));
+
+            // ---- Etapa 11: asistencia y cuotas (no son datos de salud: la plataforma lee entre gimnasios, sin escribir) ----
+            Fila("POST", "/api/asistencia/qr", AttrAsistenciaQr,
+                (Anonimo, 401, Fallback), (SuperAdmin, 403, null), (Dueno, 403, null), (Trainer, 403, null), (Socio, 200, null));
+            Fila("POST", "/api/asistencia/qr/validar", AttrAsistenciaRegistro,
+                (Anonimo, 401, Fallback), (SuperAdmin, 403, null), (Socio, 403, null),
+                (Dueno, 400, CodigoInvalido), (Trainer, 400, CodigoInvalido));
+            Fila("POST", "/api/asistencia/manual", AttrAsistenciaRegistro,
+                (Anonimo, 401, Fallback), (SuperAdmin, 403, null), (Socio, 403, null),
+                (Dueno, 400, CuerpoInvalido), (Trainer, 400, CuerpoInvalido));
+            Fila("GET", "/api/asistencia", AttrAsistenciaLectura,
+                (Anonimo, 401, Fallback), (SuperAdmin, 200, "AsistenciaService: plataforma sin gimnasio = todos (solo lectura)"),
+                (Dueno, 200, null), (Trainer, 200, null), (Socio, 403, null));
+            Fila("GET", "/api/asistencia?gimnasioId={G2}", OtroGimnasio, (SuperAdmin, 200, AttrAsistenciaLectura), (Dueno, 404, null), (Trainer, 404, null));
+            Fila("POST", "/api/cuotas/generar", AttrCuotasDueno,
+                (Anonimo, 401, Fallback), (SuperAdmin, 403, null), (Trainer, 403, null), (Socio, 403, null), (Dueno, 400, CuerpoInvalido));
+            Fila("PUT", "/api/cuotas/{X}/pago", AttrCuotasDueno,
+                (Anonimo, 401, Fallback), (SuperAdmin, 403, null), (Trainer, 403, null), (Socio, 403, null),
+                (Dueno, 404, "CuotaService: cuota inexistente -> RecursoNoEncontrado"));
+            Fila("GET", "/api/cuotas?anio=2030&mes=1", AttrCuotasLectura,
+                (Anonimo, 401, Fallback), (SuperAdmin, 200, null), (Dueno, 200, null), (Trainer, 403, null), (Socio, 403, null));
+            Fila("GET", "/api/cuotas?anio=2030&mes=1&gimnasioId={G2}", OtroGimnasio, (SuperAdmin, 200, AttrCuotasLectura), (Dueno, 404, null));
+            Fila("GET", "/api/cuotas/morosos", AttrCuotasLectura,
+                (Anonimo, 401, Fallback), (SuperAdmin, 200, null), (Dueno, 200, null), (Trainer, 403, null), (Socio, 403, null));
+            Fila("GET", "/api/cuotas/mias", AttrCuotasSocio,
+                (Anonimo, 401, Fallback), (SuperAdmin, 403, null), (Dueno, 403, null), (Trainer, 403, null), (Socio, 200, null));
+
+            // ---- Etapa 13: comprobación de salud de los contenedores (anónima, sin datos) ----
+            Fila("GET", "/salud", "Program.cs: MapHealthChecks(\"/salud\").AllowAnonymous()",
+                (Anonimo, 200, null), (Socio, 200, null));
 
             // ---- Auditoría ----
             Fila("GET", "/api/auditoria", AttrAuditoria,

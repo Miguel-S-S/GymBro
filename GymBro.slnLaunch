@@ -1,0 +1,16 @@
+[
+  {
+    "Name": "API + Web",
+    "Projects": [
+      {
+        "Path": "GymBro.Api\\GymBro.Api.csproj",
+        "Action": "Start",
+        "DebugTarget": "http"
+      },
+      {
+        "Path": "GymBro.Web\\GymBro.Web.esproj",
+        "Action": "Start"
+      }
+    ]
+  }
+]

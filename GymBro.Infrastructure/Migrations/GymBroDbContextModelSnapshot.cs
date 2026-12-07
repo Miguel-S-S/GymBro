@@ -208,6 +208,91 @@ namespace GymBro.Infrastructure.Migrations
                     b.ToTable("asignaciones", (string)null);
                 });
 
+            modelBuilder.Entity("GymBro.Domain.Entities.Asistencia", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateOnly>("Fecha")
+                        .HasColumnType("date")
+                        .HasColumnName("fecha");
+
+                    b.Property<DateTime>("FechaAlta")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("fecha_alta");
+
+                    b.Property<DateTime?>("FechaBaja")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("fecha_baja");
+
+                    b.Property<DateTime?>("FechaModificacion")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("fecha_modificacion");
+
+                    b.Property<Guid>("GimnasioId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("gimnasio_id");
+
+                    b.Property<DateTime>("Instante")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("instante");
+
+                    b.Property<string>("Metodo")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("metodo");
+
+                    b.Property<string>("OrigenDatos")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)")
+                        .HasColumnName("origen_datos");
+
+                    b.Property<Guid>("RegistradoPorUsuarioId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("registrado_por_usuario_id");
+
+                    b.Property<Guid>("SocioId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("socio_id");
+
+                    b.Property<int>("UsuarioAlta")
+                        .HasColumnType("integer")
+                        .HasColumnName("usuario_alta");
+
+                    b.Property<int?>("UsuarioBaja")
+                        .HasColumnType("integer")
+                        .HasColumnName("usuario_baja");
+
+                    b.Property<int?>("UsuarioModificacion")
+                        .HasColumnType("integer")
+                        .HasColumnName("usuario_modificacion");
+
+                    b.HasKey("Id")
+                        .HasName("pk_asistencias");
+
+                    b.HasIndex("RegistradoPorUsuarioId")
+                        .HasDatabaseName("ix_asistencias_registrado_por_usuario_id");
+
+                    b.HasIndex("GimnasioId", "Fecha")
+                        .HasDatabaseName("ix_asistencias_gimnasio_id_fecha");
+
+                    b.HasIndex("SocioId", "Fecha")
+                        .IsUnique()
+                        .HasDatabaseName("ix_asistencias_socio_id_fecha")
+                        .HasFilter("fecha_baja IS NULL");
+
+                    b.ToTable("asistencias", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_Asistencia_Metodo", "metodo IN ('Qr', 'Manual')");
+
+                            t.HasCheckConstraint("CK_Asistencia_OrigenDatos", "origen_datos IN ('Sintetico', 'ValidacionFuncional', 'DatasetExterno', 'Real')");
+                        });
+                });
+
             modelBuilder.Entity("GymBro.Domain.Entities.AuditLog", b =>
                 {
                     b.Property<Guid>("Id")
@@ -264,6 +349,106 @@ namespace GymBro.Infrastructure.Migrations
                         .HasDatabaseName("ix_audit_logs_gimnasio_id");
 
                     b.ToTable("audit_logs", (string)null);
+                });
+
+            modelBuilder.Entity("GymBro.Domain.Entities.CuotaSocio", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<int>("Anio")
+                        .HasColumnType("integer")
+                        .HasColumnName("anio");
+
+                    b.Property<string>("Estado")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("estado");
+
+                    b.Property<DateTime>("FechaAlta")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("fecha_alta");
+
+                    b.Property<DateTime?>("FechaBaja")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("fecha_baja");
+
+                    b.Property<DateTime?>("FechaModificacion")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("fecha_modificacion");
+
+                    b.Property<DateOnly?>("FechaPago")
+                        .HasColumnType("date")
+                        .HasColumnName("fecha_pago");
+
+                    b.Property<Guid>("GimnasioId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("gimnasio_id");
+
+                    b.Property<int>("Mes")
+                        .HasColumnType("integer")
+                        .HasColumnName("mes");
+
+                    b.Property<decimal>("Monto")
+                        .HasPrecision(10, 2)
+                        .HasColumnType("numeric(10,2)")
+                        .HasColumnName("monto");
+
+                    b.Property<string>("OrigenDatos")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)")
+                        .HasColumnName("origen_datos");
+
+                    b.Property<Guid>("SocioId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("socio_id");
+
+                    b.Property<int>("UsuarioAlta")
+                        .HasColumnType("integer")
+                        .HasColumnName("usuario_alta");
+
+                    b.Property<int?>("UsuarioBaja")
+                        .HasColumnType("integer")
+                        .HasColumnName("usuario_baja");
+
+                    b.Property<int?>("UsuarioModificacion")
+                        .HasColumnType("integer")
+                        .HasColumnName("usuario_modificacion");
+
+                    b.Property<DateOnly>("Vencimiento")
+                        .HasColumnType("date")
+                        .HasColumnName("vencimiento");
+
+                    b.HasKey("Id")
+                        .HasName("pk_cuotas_socio");
+
+                    b.HasIndex("GimnasioId", "Anio", "Mes")
+                        .HasDatabaseName("ix_cuotas_socio_gimnasio_id_anio_mes");
+
+                    b.HasIndex("GimnasioId", "Estado", "Vencimiento")
+                        .HasDatabaseName("ix_cuotas_socio_gimnasio_id_estado_vencimiento");
+
+                    b.HasIndex("SocioId", "Anio", "Mes")
+                        .IsUnique()
+                        .HasDatabaseName("ix_cuotas_socio_socio_id_anio_mes")
+                        .HasFilter("fecha_baja IS NULL");
+
+                    b.ToTable("cuotas_socio", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_CuotaSocio_Estado", "estado IN ('Pendiente', 'Pagada')");
+
+                            t.HasCheckConstraint("CK_CuotaSocio_Monto", "monto > 0");
+
+                            t.HasCheckConstraint("CK_CuotaSocio_OrigenDatos", "origen_datos IN ('Sintetico', 'ValidacionFuncional', 'DatasetExterno', 'Real')");
+
+                            t.HasCheckConstraint("CK_CuotaSocio_Pago", "(estado = 'Pagada' AND fecha_pago IS NOT NULL) OR (estado = 'Pendiente' AND fecha_pago IS NULL)");
+
+                            t.HasCheckConstraint("CK_CuotaSocio_Periodo", "anio >= 2000 AND anio <= 2100 AND mes >= 1 AND mes <= 12");
+                        });
                 });
 
             modelBuilder.Entity("GymBro.Domain.Entities.DosificacionVolumetrica", b =>
@@ -469,6 +654,103 @@ namespace GymBro.Infrastructure.Migrations
                             t.HasCheckConstraint("CK_Ejercicio_OrigenGimnasio", "(origen = 'Gimnasio' AND gimnasio_id IS NOT NULL) OR (origen <> 'Gimnasio' AND gimnasio_id IS NULL)");
 
                             t.HasCheckConstraint("CK_Ejercicio_TipoMedida", "tipo_medida IN ('Repeticiones', 'Segundos')");
+                        });
+                });
+
+            modelBuilder.Entity("GymBro.Domain.Entities.EjercicioProtocolo", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<string>("Clase")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("clase");
+
+                    b.Property<Guid>("EjercicioId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("ejercicio_id");
+
+                    b.Property<DateTime>("FechaAlta")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("fecha_alta");
+
+                    b.Property<DateTime?>("FechaBaja")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("fecha_baja");
+
+                    b.Property<DateTime?>("FechaModificacion")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("fecha_modificacion");
+
+                    b.Property<string>("Grupo")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("grupo");
+
+                    b.Property<string>("LumbarExcluirDesde")
+                        .HasColumnType("text")
+                        .HasColumnName("lumbar_excluir_desde");
+
+                    b.Property<short>("OrdenRotacion")
+                        .HasColumnType("smallint")
+                        .HasColumnName("orden_rotacion");
+
+                    b.Property<string>("ProtocoloCodigo")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("protocolo_codigo");
+
+                    b.Property<string>("ProtocoloVersion")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("protocolo_version");
+
+                    b.Property<string>("RodillaExcluirDesde")
+                        .HasColumnType("text")
+                        .HasColumnName("rodilla_excluir_desde");
+
+                    b.Property<string>("Rol")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("rol");
+
+                    b.Property<int>("UsuarioAlta")
+                        .HasColumnType("integer")
+                        .HasColumnName("usuario_alta");
+
+                    b.Property<int?>("UsuarioBaja")
+                        .HasColumnType("integer")
+                        .HasColumnName("usuario_baja");
+
+                    b.Property<int?>("UsuarioModificacion")
+                        .HasColumnType("integer")
+                        .HasColumnName("usuario_modificacion");
+
+                    b.HasKey("Id")
+                        .HasName("pk_ejercicios_protocolo");
+
+                    b.HasIndex("EjercicioId")
+                        .HasDatabaseName("ix_ejercicios_protocolo_ejercicio_id");
+
+                    b.HasIndex("ProtocoloVersion", "EjercicioId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_ejercicios_protocolo_protocolo_version_ejercicio_id")
+                        .HasFilter("fecha_baja IS NULL");
+
+                    b.ToTable("ejercicios_protocolo", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_EjercicioProtocolo_Clase", "clase IN ('Multiarticular', 'Aislamiento')");
+
+                            t.HasCheckConstraint("CK_EjercicioProtocolo_Grupo", "grupo IN ('Cuadriceps', 'Isquiotibiales', 'Pantorrillas')");
+
+                            t.HasCheckConstraint("CK_EjercicioProtocolo_LumbarExcluirDesde", "lumbar_excluir_desde IS NULL OR lumbar_excluir_desde IN ('SinLimitacion', 'Moderada', 'Alta')");
+
+                            t.HasCheckConstraint("CK_EjercicioProtocolo_RodillaExcluirDesde", "rodilla_excluir_desde IS NULL OR rodilla_excluir_desde IN ('SinLimitacion', 'Moderada', 'Alta')");
+
+                            t.HasCheckConstraint("CK_EjercicioProtocolo_Rol", "rol IN ('Referencia', 'Variable')");
                         });
                 });
 
@@ -852,12 +1134,88 @@ namespace GymBro.Infrastructure.Migrations
                         });
                 });
 
+            modelBuilder.Entity("GymBro.Domain.Entities.PrediccionAbandono", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateOnly>("Fecha")
+                        .HasColumnType("date")
+                        .HasColumnName("fecha");
+
+                    b.Property<DateTime>("FechaAlta")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("fecha_alta");
+
+                    b.Property<DateTime?>("FechaBaja")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("fecha_baja");
+
+                    b.Property<DateTime?>("FechaModificacion")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("fecha_modificacion");
+
+                    b.Property<string>("OrigenDatos")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)")
+                        .HasColumnName("origen_datos");
+
+                    b.Property<decimal>("Puntaje")
+                        .HasPrecision(5, 4)
+                        .HasColumnType("numeric(5,4)")
+                        .HasColumnName("puntaje");
+
+                    b.Property<Guid>("SocioId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("socio_id");
+
+                    b.Property<int>("UsuarioAlta")
+                        .HasColumnType("integer")
+                        .HasColumnName("usuario_alta");
+
+                    b.Property<int?>("UsuarioBaja")
+                        .HasColumnType("integer")
+                        .HasColumnName("usuario_baja");
+
+                    b.Property<int?>("UsuarioModificacion")
+                        .HasColumnType("integer")
+                        .HasColumnName("usuario_modificacion");
+
+                    b.Property<string>("VersionModelo")
+                        .IsRequired()
+                        .HasMaxLength(80)
+                        .HasColumnType("character varying(80)")
+                        .HasColumnName("version_modelo");
+
+                    b.HasKey("Id")
+                        .HasName("pk_prediccion_abandono");
+
+                    b.HasIndex("SocioId", "Fecha", "VersionModelo")
+                        .IsUnique()
+                        .HasDatabaseName("ix_prediccion_abandono_socio_id_fecha_version_modelo");
+
+                    b.ToTable("prediccion_abandono", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_PrediccionAbandono_OrigenDatos", "origen_datos IN ('Sintetico', 'ValidacionFuncional', 'DatasetExterno', 'Real')");
+
+                            t.HasCheckConstraint("CK_PrediccionAbandono_Puntaje", "puntaje >= 0 AND puntaje <= 1");
+                        });
+                });
+
             modelBuilder.Entity("GymBro.Domain.Entities.PrescripcionEjercicio", b =>
                 {
                     b.Property<Guid>("Id")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("uuid")
                         .HasColumnName("id");
+
+                    b.Property<decimal?>("CargaSugeridaKg")
+                        .HasPrecision(7, 2)
+                        .HasColumnType("numeric(7,2)")
+                        .HasColumnName("carga_sugerida_kg");
 
                     b.Property<int>("DescansoObjetivoSegundos")
                         .HasColumnType("integer")
@@ -878,6 +1236,14 @@ namespace GymBro.Infrastructure.Migrations
                     b.Property<DateTime?>("FechaModificacion")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("fecha_modificacion");
+
+                    b.Property<string>("Grupo")
+                        .HasColumnType("text")
+                        .HasColumnName("grupo");
+
+                    b.Property<string>("MotivoSeleccion")
+                        .HasColumnType("jsonb")
+                        .HasColumnName("motivo_seleccion");
 
                     b.Property<string>("Observaciones")
                         .HasMaxLength(500)
@@ -904,9 +1270,17 @@ namespace GymBro.Infrastructure.Migrations
                         .HasColumnType("integer")
                         .HasColumnName("repeticiones_minimas");
 
+                    b.Property<string>("Rol")
+                        .HasColumnType("text")
+                        .HasColumnName("rol");
+
                     b.Property<int>("SeriesObjetivo")
                         .HasColumnType("integer")
                         .HasColumnName("series_objetivo");
+
+                    b.Property<short?>("TempoExcentricoSeg")
+                        .HasColumnType("smallint")
+                        .HasColumnName("tempo_excentrico_seg");
 
                     b.Property<int>("UsuarioAlta")
                         .HasColumnType("integer")
@@ -932,7 +1306,11 @@ namespace GymBro.Infrastructure.Migrations
 
                     b.ToTable("prescripciones_ejercicios", null, t =>
                         {
+                            t.HasCheckConstraint("CK_PrescripcionEjercicio_CargaSugeridaKg", "carga_sugerida_kg IS NULL OR carga_sugerida_kg >= 0");
+
                             t.HasCheckConstraint("CK_PrescripcionEjercicio_DescansoObjetivoSegundos", "descanso_objetivo_segundos > 0");
+
+                            t.HasCheckConstraint("CK_PrescripcionEjercicio_Grupo", "grupo IS NULL OR grupo IN ('Cuadriceps', 'Isquiotibiales', 'Pantorrillas')");
 
                             t.HasCheckConstraint("CK_PrescripcionEjercicio_Orden", "orden > 0");
 
@@ -942,7 +1320,11 @@ namespace GymBro.Infrastructure.Migrations
 
                             t.HasCheckConstraint("CK_PrescripcionEjercicio_RepeticionesMinimas", "repeticiones_minimas > 0");
 
+                            t.HasCheckConstraint("CK_PrescripcionEjercicio_Rol", "rol IS NULL OR rol IN ('Referencia', 'Variable')");
+
                             t.HasCheckConstraint("CK_PrescripcionEjercicio_SeriesObjetivo", "series_objetivo > 0");
+
+                            t.HasCheckConstraint("CK_PrescripcionEjercicio_TempoExcentricoSeg", "tempo_excentrico_seg IS NULL OR (tempo_excentrico_seg >= 1 AND tempo_excentrico_seg <= 10)");
                         });
                 });
 
@@ -953,10 +1335,22 @@ namespace GymBro.Infrastructure.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("id");
 
+                    b.Property<string>("EntradaSnapshot")
+                        .HasColumnType("jsonb")
+                        .HasColumnName("entrada_snapshot");
+
+                    b.Property<bool>("EsModificada")
+                        .HasColumnType("boolean")
+                        .HasColumnName("es_modificada");
+
                     b.Property<string>("Estado")
                         .IsRequired()
                         .HasColumnType("text")
                         .HasColumnName("estado");
+
+                    b.Property<bool>("ExcluidaEstudio")
+                        .HasColumnType("boolean")
+                        .HasColumnName("excluida_estudio");
 
                     b.Property<DateTime>("FechaAlta")
                         .HasColumnType("timestamp with time zone")
@@ -970,16 +1364,33 @@ namespace GymBro.Infrastructure.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("fecha_modificacion");
 
+                    b.Property<int?>("NumeroGeneracion")
+                        .HasColumnType("integer")
+                        .HasColumnName("numero_generacion");
+
                     b.Property<string>("Observaciones")
                         .HasMaxLength(500)
                         .HasColumnType("character varying(500)")
                         .HasColumnName("observaciones");
+
+                    b.Property<string>("OrigenDatos")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("origen_datos");
 
                     b.Property<string>("OrigenGeneracion")
                         .IsRequired()
                         .HasMaxLength(50)
                         .HasColumnType("character varying(50)")
                         .HasColumnName("origen_generacion");
+
+                    b.Property<string>("ProtocoloCodigo")
+                        .HasColumnType("text")
+                        .HasColumnName("protocolo_codigo");
+
+                    b.Property<string>("ProtocoloVersion")
+                        .HasColumnType("text")
+                        .HasColumnName("protocolo_version");
 
                     b.Property<Guid>("SocioId")
                         .HasColumnType("uuid")
@@ -1003,7 +1414,17 @@ namespace GymBro.Infrastructure.Migrations
                     b.HasIndex("SocioId")
                         .HasDatabaseName("ix_prescripciones_entrenamiento_socio_id");
 
-                    b.ToTable("prescripciones_entrenamiento", (string)null);
+                    b.HasIndex("SocioId", "ProtocoloCodigo", "NumeroGeneracion")
+                        .IsUnique()
+                        .HasDatabaseName("ix_prescripciones_entrenamiento_socio_protocolo_generacion")
+                        .HasFilter("fecha_baja IS NULL AND protocolo_codigo IS NOT NULL");
+
+                    b.ToTable("prescripciones_entrenamiento", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_PrescripcionEntrenamiento_NumeroGeneracion", "numero_generacion IS NULL OR numero_generacion > 0");
+
+                            t.HasCheckConstraint("CK_PrescripcionEntrenamiento_OrigenDatos", "origen_datos IN ('Sintetico', 'ValidacionFuncional', 'DatasetExterno', 'Real')");
+                        });
                 });
 
             modelBuilder.Entity("GymBro.Domain.Entities.RegistroBienestarDiario", b =>
@@ -1261,6 +1682,10 @@ namespace GymBro.Infrastructure.Migrations
                         .HasColumnType("integer")
                         .HasColumnName("orden");
 
+                    b.Property<Guid?>("PrescripcionEjercicioId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("prescripcion_ejercicio_id");
+
                     b.Property<Guid>("SesionId")
                         .HasColumnType("uuid")
                         .HasColumnName("sesion_id");
@@ -1282,6 +1707,9 @@ namespace GymBro.Infrastructure.Migrations
 
                     b.HasIndex("EjercicioId")
                         .HasDatabaseName("ix_sesiones_ejercicios_ejercicio_id");
+
+                    b.HasIndex("PrescripcionEjercicioId")
+                        .HasDatabaseName("ix_sesiones_ejercicios_prescripcion_ejercicio_id");
 
                     b.HasIndex("SesionId")
                         .HasDatabaseName("ix_sesiones_ejercicios_sesion_id");
@@ -1421,6 +1849,16 @@ namespace GymBro.Infrastructure.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("gimnasio_id");
 
+                    b.Property<string>("LimitacionLumbar")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("limitacion_lumbar");
+
+                    b.Property<string>("LimitacionRodilla")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("limitacion_rodilla");
+
                     b.Property<string>("Nivel")
                         .IsRequired()
                         .HasColumnType("text")
@@ -1435,6 +1873,11 @@ namespace GymBro.Infrastructure.Migrations
                         .IsRequired()
                         .HasColumnType("text")
                         .HasColumnName("objetivo");
+
+                    b.Property<string>("OrigenDatos")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("origen_datos");
 
                     b.Property<int>("UsuarioAlta")
                         .HasColumnType("integer")
@@ -1462,9 +1905,15 @@ namespace GymBro.Infrastructure.Migrations
                         {
                             t.HasCheckConstraint("CK_Socio_Estado", "estado IN ('Activo', 'Inactivo')");
 
+                            t.HasCheckConstraint("CK_Socio_LimitacionLumbar", "limitacion_lumbar IN ('SinLimitacion', 'Moderada', 'Alta')");
+
+                            t.HasCheckConstraint("CK_Socio_LimitacionRodilla", "limitacion_rodilla IN ('SinLimitacion', 'Moderada', 'Alta')");
+
                             t.HasCheckConstraint("CK_Socio_Nivel", "nivel IN ('Principiante', 'Intermedio', 'Avanzado')");
 
                             t.HasCheckConstraint("CK_Socio_Objetivo", "objetivo IN ('PerdidaPeso', 'GananciaMuscular', 'Mantenimiento')");
+
+                            t.HasCheckConstraint("CK_Socio_OrigenDatos", "origen_datos IN ('Sintetico', 'ValidacionFuncional', 'DatasetExterno', 'Real')");
                         });
                 });
 
@@ -1746,6 +2195,51 @@ namespace GymBro.Infrastructure.Migrations
                     b.Navigation("Socio");
                 });
 
+            modelBuilder.Entity("GymBro.Domain.Entities.Asistencia", b =>
+                {
+                    b.HasOne("GymBro.Domain.Entities.Gimnasio", null)
+                        .WithMany()
+                        .HasForeignKey("GimnasioId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_asistencias_gimnasios_gimnasio_id");
+
+                    b.HasOne("GymBro.Domain.Entities.Usuario", null)
+                        .WithMany()
+                        .HasForeignKey("RegistradoPorUsuarioId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_asistencias_usuarios_registrado_por_usuario_id");
+
+                    b.HasOne("GymBro.Domain.Entities.Socio", "Socio")
+                        .WithMany()
+                        .HasForeignKey("SocioId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_asistencias_socios_socio_id");
+
+                    b.Navigation("Socio");
+                });
+
+            modelBuilder.Entity("GymBro.Domain.Entities.CuotaSocio", b =>
+                {
+                    b.HasOne("GymBro.Domain.Entities.Gimnasio", null)
+                        .WithMany()
+                        .HasForeignKey("GimnasioId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_cuotas_socio_gimnasios_gimnasio_id");
+
+                    b.HasOne("GymBro.Domain.Entities.Socio", "Socio")
+                        .WithMany()
+                        .HasForeignKey("SocioId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_cuotas_socio_socios_socio_id");
+
+                    b.Navigation("Socio");
+                });
+
             modelBuilder.Entity("GymBro.Domain.Entities.Ejercicio", b =>
                 {
                     b.HasOne("GymBro.Domain.Entities.Usuario", "CreadoPor")
@@ -1769,6 +2263,16 @@ namespace GymBro.Infrastructure.Migrations
                     b.Navigation("CreadoPor");
 
                     b.Navigation("TipoEquipamiento");
+                });
+
+            modelBuilder.Entity("GymBro.Domain.Entities.EjercicioProtocolo", b =>
+                {
+                    b.HasOne("GymBro.Domain.Entities.Ejercicio", null)
+                        .WithMany()
+                        .HasForeignKey("EjercicioId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_ejercicios_protocolo_ejercicios_ejercicio_id");
                 });
 
             modelBuilder.Entity("GymBro.Domain.Entities.EquipamientoGimnasio", b =>
@@ -1819,6 +2323,18 @@ namespace GymBro.Infrastructure.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired()
                         .HasConstraintName("fk_mediciones_fisicas_socios_socio_id");
+
+                    b.Navigation("Socio");
+                });
+
+            modelBuilder.Entity("GymBro.Domain.Entities.PrediccionAbandono", b =>
+                {
+                    b.HasOne("GymBro.Domain.Entities.Socio", "Socio")
+                        .WithMany()
+                        .HasForeignKey("SocioId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_prediccion_abandono_socios_socio_id");
 
                     b.Navigation("Socio");
                 });
@@ -1901,6 +2417,12 @@ namespace GymBro.Infrastructure.Migrations
                         .IsRequired()
                         .HasConstraintName("fk_sesiones_ejercicios_ejercicios_ejercicio_id");
 
+                    b.HasOne("GymBro.Domain.Entities.PrescripcionEjercicio", "PrescripcionEjercicio")
+                        .WithMany()
+                        .HasForeignKey("PrescripcionEjercicioId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_sesiones_ejercicios_prescripciones_ejercicios_prescripcion_");
+
                     b.HasOne("GymBro.Domain.Entities.SesionEntrenamiento", "Sesion")
                         .WithMany("EjerciciosEjecutados")
                         .HasForeignKey("SesionId")
@@ -1909,6 +2431,8 @@ namespace GymBro.Infrastructure.Migrations
                         .HasConstraintName("fk_sesiones_ejercicios_sesiones_sesion_id");
 
                     b.Navigation("Ejercicio");
+
+                    b.Navigation("PrescripcionEjercicio");
 
                     b.Navigation("Sesion");
                 });

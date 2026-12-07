@@ -10,6 +10,7 @@ import { SesionesApi } from '../../core/api/sesiones.api';
 import { AuthService } from '../../core/auth/auth.service';
 import { ComparacionSesion, Sesion } from '../../core/models/sesion.models';
 import { mensajeDeError } from '../../core/util/api-error';
+import { indicadoresCumplimiento } from '../../core/util/cumplimiento';
 import { enSegundos, rangoConUnidad } from '../../core/util/rutina-formato';
 
 /** Historial del Socio: sesiones registradas, de la más reciente a la más antigua. */
@@ -27,7 +28,7 @@ import { enSegundos, rangoConUnidad } from '../../core/util/rutina-formato';
         <a class="item" [routerLink]="['/mi/historial', s.id]">
           <div>
             <strong>{{ s.inicio | date: 'EEE dd/MM/yyyy HH:mm' }}</strong>
-            <p class="meta">{{ s.ejercicios.length }} ejercicios · {{ series(s) }} series ·
+            <p class="meta">{{ ejerciciosDistintos(s) }} ejercicios · {{ series(s) }} series ·
               {{ s.prescripcionEntrenamientoId ? 'con rutina' : 'libre' }}</p>
           </div>
           <mat-icon>chevron_right</mat-icon>
@@ -65,6 +66,12 @@ export class MiHistorial {
     });
   }
 
+  /** Ejercicios distintos de la sesion (un mismo ejercicio en dos posiciones cuenta una vez). */
+  ejerciciosDistintos(s: Sesion): number {
+    return new Set(s.ejercicios.map((e) => e.ejercicioId)).size;
+  }
+
+  /** Series efectivas registradas (sin calentamiento), mismo criterio que la comparacion con la prescripcion. */
   series(s: Sesion): number {
     return s.ejercicios.reduce((n, e) => n + e.seriesRealizadas.filter((x) => !x.esCalentamiento).length, 0);
   }
@@ -90,7 +97,13 @@ export class MiHistorial {
           @if (e.prescripcion; as p) {
             <p class="meta">Objetivo: {{ p.seriesObjetivo }} × {{ rango(p.repeticionesMinimas, p.repeticionesMaximas, e.tipoMedida) }}
               @if (p.rirObjetivo !== null) { · RIR {{ p.rirObjetivo }} } · {{ p.descansoObjetivoSegundos }} s</p>
-            <p class="resultado" [class.ok]="e.comparacion.series.diferencia === 0">{{ e.comparacion.series.mensaje }}</p>
+            @let ind = indicadores(e);
+            <p class="indicadores">
+              <span class="indicador">Series: {{ ind.series }} de {{ p.seriesObjetivo }}</span>
+              @if (ind.series > 0) {
+                <span class="indicador">{{ ind.etiquetaRango }} en rango: {{ ind.enRango }} de {{ ind.series }} series</span>
+              }
+            </p>
           }
           @if (e.ejecucion; as x) {
             @for (d of x.detallesSeries; track d.ordenSerie) {
@@ -117,8 +130,8 @@ export class MiHistorial {
     .meta { margin: 2px 0; color: var(--mat-sys-on-surface-variant); font: var(--mat-sys-body-small); }
     .ejercicio { border: 1px solid var(--mat-sys-outline-variant); border-radius: 16px; padding: 12px; margin: 12px 0; }
     .ejercicio h2 { margin: 0 0 4px; font: var(--mat-sys-title-medium); }
-    .resultado { margin: 4px 0 8px; font: var(--mat-sys-label-large); color: var(--mat-sys-error); }
-    .resultado.ok, mat-icon.ok { color: var(--mat-sys-primary); }
+    .indicadores { display: flex; flex-wrap: wrap; gap: 4px 16px; margin: 4px 0 8px; font: var(--mat-sys-label-large); }
+    mat-icon.ok { color: var(--mat-sys-primary); }
     .serie { display: grid; grid-template-columns: 24px 1fr 24px; gap: 8px; align-items: center; padding: 4px 0; font: var(--mat-sys-body-medium); }
     mat-icon { color: var(--mat-sys-error); font-size: 20px; width: 20px; height: 20px; }
   `,
@@ -127,6 +140,7 @@ export class MiSesionDetalle {
   /** Etapa 9a-1: unidad según el tipo de medida del ejercicio (sin temporizador). */
   readonly rango = rangoConUnidad;
   readonly segundos = enSegundos;
+  readonly indicadores = indicadoresCumplimiento;
   private readonly api = inject(SesionesApi);
   private readonly ejercicios = inject(EjerciciosApi);
 

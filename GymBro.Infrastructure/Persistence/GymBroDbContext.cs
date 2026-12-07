@@ -37,6 +37,10 @@ namespace GymBro.Infrastructure.Persistence
         public DbSet<AlertaSeguridad> AlertasSeguridad { get; set; }
         public DbSet<TipoEquipamiento> TiposEquipamiento { get; set; }
         public DbSet<EquipamientoGimnasio> EquipamientosGimnasio { get; set; }
+        public DbSet<EjercicioProtocolo> EjerciciosProtocolo { get; set; }
+        public DbSet<Asistencia> Asistencias { get; set; }
+        public DbSet<CuotaSocio> CuotasSocio { get; set; }
+        public DbSet<PrediccionAbandono> PrediccionesAbandono { get; set; }
 
         protected override void OnModelCreating(ModelBuilder modelBuilder)
         {
@@ -178,6 +182,8 @@ namespace GymBro.Infrastructure.Persistence
             ConfigurarBienestarDiario(modelBuilder);
             ConfigurarAlertasSeguridad(modelBuilder);
             ConfigurarCatalogoGimnasio(modelBuilder);
+            ConfigurarProtocoloPiernas(modelBuilder);
+            ConfigurarAsistenciaYCuotas(modelBuilder);
 
             // 5. Conversión de Enums a texto puro en la base de datos
             modelBuilder.Entity<Socio>().Property(s => s.Objetivo).HasConversion<string>();
@@ -278,6 +284,174 @@ namespace GymBro.Infrastructure.Persistence
                     "(origen = 'Gimnasio' AND gimnasio_id IS NOT NULL) OR (origen <> 'Gimnasio' AND gimnasio_id IS NULL)"));
             });
         }
+
+        /// <summary>
+        /// Etapa 7d: catálogo del protocolo de piernas (global, sin datos de salud), limitaciones articulares y origen de
+        /// datos del socio (las limitaciones son datos de salud: el filtro de socios ya excluye al Administrador de la
+        /// Plataforma), trazabilidad de la prescripción y de sus líneas, y vínculo directo sesión -> línea de prescripción.
+        /// Los enums se guardan como texto con CHECK; los valores por defecto de las filas existentes los fija la migración
+        /// (no llevan HasDefaultValue, igual que socios.estado).
+        /// </summary>
+        private static void ConfigurarProtocoloPiernas(ModelBuilder modelBuilder)
+        {
+            modelBuilder.Entity<EjercicioProtocolo>(e =>
+            {
+                e.ToTable("ejercicios_protocolo", t =>
+                {
+                    t.HasCheckConstraint("CK_EjercicioProtocolo_Grupo", GuardaEnums.CondicionTexto<GrupoMuscularPiernas>("grupo"));
+                    t.HasCheckConstraint("CK_EjercicioProtocolo_Rol", GuardaEnums.CondicionTexto<RolEjercicioProtocolo>("rol"));
+                    t.HasCheckConstraint("CK_EjercicioProtocolo_Clase", GuardaEnums.CondicionTexto<ClaseEjercicio>("clase"));
+                    t.HasCheckConstraint("CK_EjercicioProtocolo_RodillaExcluirDesde",
+                        GuardaEnums.CondicionTexto<NivelLimitacion>("rodilla_excluir_desde", admiteNulo: true));
+                    t.HasCheckConstraint("CK_EjercicioProtocolo_LumbarExcluirDesde",
+                        GuardaEnums.CondicionTexto<NivelLimitacion>("lumbar_excluir_desde", admiteNulo: true));
+                });
+                e.HasQueryFilter(x => x.FechaBaja == null);
+                e.Property(x => x.ProtocoloCodigo).IsRequired();
+                e.Property(x => x.ProtocoloVersion).IsRequired();
+                e.Property(x => x.Grupo).HasConversion<string>();
+                e.Property(x => x.Rol).HasConversion<string>();
+                e.Property(x => x.Clase).HasConversion<string>();
+                e.Property(x => x.RodillaExcluirDesde).HasConversion<string>();
+                e.Property(x => x.LumbarExcluirDesde).HasConversion<string>();
+                e.HasOne<Ejercicio>().WithMany().HasForeignKey(x => x.EjercicioId).OnDelete(DeleteBehavior.Restrict);
+                e.HasIndex(x => new { x.ProtocoloVersion, x.EjercicioId }).IsUnique().HasFilter("fecha_baja IS NULL");
+            });
+
+            modelBuilder.Entity<Socio>(e =>
+            {
+                e.Property(s => s.LimitacionRodilla).HasConversion<string>();
+                e.Property(s => s.LimitacionLumbar).HasConversion<string>();
+                e.Property(s => s.OrigenDatos).HasConversion<string>();
+                e.ToTable(t =>
+                {
+                    t.HasCheckConstraint("CK_Socio_LimitacionRodilla", GuardaEnums.CondicionTexto<NivelLimitacion>("limitacion_rodilla"));
+                    t.HasCheckConstraint("CK_Socio_LimitacionLumbar", GuardaEnums.CondicionTexto<NivelLimitacion>("limitacion_lumbar"));
+                    t.HasCheckConstraint("CK_Socio_OrigenDatos", GuardaEnums.CondicionTexto<OrigenDatos>("origen_datos"));
+                });
+            });
+
+            modelBuilder.Entity<PrescripcionEntrenamiento>(e =>
+            {
+                e.Property(p => p.OrigenDatos).HasConversion<string>();
+                e.Property(p => p.EntradaSnapshot).HasColumnType("jsonb");
+                e.ToTable(t =>
+                {
+                    t.HasCheckConstraint("CK_PrescripcionEntrenamiento_OrigenDatos", GuardaEnums.CondicionTexto<OrigenDatos>("origen_datos"));
+                    t.HasCheckConstraint("CK_PrescripcionEntrenamiento_NumeroGeneracion", "numero_generacion IS NULL OR numero_generacion > 0");
+                });
+                e.HasIndex(p => new { p.SocioId, p.ProtocoloCodigo, p.NumeroGeneracion }).IsUnique()
+                    .HasFilter("fecha_baja IS NULL AND protocolo_codigo IS NOT NULL")
+                    .HasDatabaseName("ix_prescripciones_entrenamiento_socio_protocolo_generacion");
+                // El índice parcial anterior no cubre las filas sin protocolo: se declara el índice existente de la FK
+                // para que EF no lo elimine (la migración de la etapa es solo aditiva).
+                e.HasIndex(p => p.SocioId);
+            });
+
+            modelBuilder.Entity<PrescripcionEjercicio>(e =>
+            {
+                e.Property(p => p.Rol).HasConversion<string>();
+                e.Property(p => p.Grupo).HasConversion<string>();
+                e.Property(p => p.CargaSugeridaKg).HasPrecision(7, 2);
+                e.Property(p => p.MotivoSeleccion).HasColumnType("jsonb");
+                e.ToTable(t =>
+                {
+                    t.HasCheckConstraint("CK_PrescripcionEjercicio_Rol", GuardaEnums.CondicionTexto<RolEjercicioProtocolo>("rol", admiteNulo: true));
+                    t.HasCheckConstraint("CK_PrescripcionEjercicio_Grupo", GuardaEnums.CondicionTexto<GrupoMuscularPiernas>("grupo", admiteNulo: true));
+                    t.HasCheckConstraint("CK_PrescripcionEjercicio_TempoExcentricoSeg",
+                        "tempo_excentrico_seg IS NULL OR (tempo_excentrico_seg >= 1 AND tempo_excentrico_seg <= 10)");
+                    t.HasCheckConstraint("CK_PrescripcionEjercicio_CargaSugeridaKg", "carga_sugerida_kg IS NULL OR carga_sugerida_kg >= 0");
+                });
+            });
+
+            modelBuilder.Entity<SesionEjercicio>()
+                .HasOne(se => se.PrescripcionEjercicio)
+                .WithMany()
+                .HasForeignKey(se => se.PrescripcionEjercicioId)
+                .OnDelete(DeleteBehavior.Restrict);
+        }
+
+        /// <summary>
+        /// Etapa 11: asistencia y cuotas. No son datos de salud: el Administrador de la Plataforma las lee entre gimnasios
+        /// (solo lectura, lo aplica el servicio); el personal, las de su gimnasio; el Socio, las suyas. Enums como texto con
+        /// CHECK. La morosidad no se guarda: se deriva de estado Pendiente y vencimiento anterior a hoy.
+        /// </summary>
+        private void ConfigurarAsistenciaYCuotas(ModelBuilder modelBuilder)
+        {
+            modelBuilder.Entity<Asistencia>(e =>
+            {
+                e.ToTable("asistencias", t =>
+                {
+                    t.HasCheckConstraint("CK_Asistencia_Metodo", GuardaEnums.CondicionTexto<MetodoAsistencia>("metodo"));
+                    t.HasCheckConstraint("CK_Asistencia_OrigenDatos", GuardaEnums.CondicionTexto<OrigenDatos>("origen_datos"));
+                });
+                e.HasQueryFilter(a => a.FechaBaja == null && (
+                    _actual.EsProcesoDeSistema
+                    || _actual.Rol == RolUsuario.SuperAdministrador
+                    || (_actual.GimnasioId != null && a.GimnasioId == _actual.GimnasioId)
+                    || (_actual.SocioId != null && a.SocioId == _actual.SocioId)));
+                e.Property(a => a.Metodo).HasConversion<string>().HasMaxLength(20);
+                e.Property(a => a.OrigenDatos).HasConversion<string>().HasMaxLength(30);
+                e.Property(a => a.Fecha).HasColumnType("date");
+                e.HasOne(a => a.Socio).WithMany().HasForeignKey(a => a.SocioId).OnDelete(DeleteBehavior.Restrict);
+                e.HasOne<Gimnasio>().WithMany().HasForeignKey(a => a.GimnasioId).OnDelete(DeleteBehavior.Restrict);
+                e.HasOne<Usuario>().WithMany().HasForeignKey(a => a.RegistradoPorUsuarioId).OnDelete(DeleteBehavior.Restrict);
+                // Una asistencia por socio y día local entre las filas vigentes (idempotencia).
+                e.HasIndex(a => new { a.SocioId, a.Fecha }).IsUnique().HasFilter("fecha_baja IS NULL");
+                e.HasIndex(a => new { a.GimnasioId, a.Fecha });
+                e.HasIndex(a => a.RegistradoPorUsuarioId);
+            });
+
+            modelBuilder.Entity<CuotaSocio>(e =>
+            {
+                e.ToTable("cuotas_socio", t =>
+                {
+                    t.HasCheckConstraint("CK_CuotaSocio_Estado", GuardaEnums.CondicionTexto<EstadoCuota>("estado"));
+                    t.HasCheckConstraint("CK_CuotaSocio_OrigenDatos", GuardaEnums.CondicionTexto<OrigenDatos>("origen_datos"));
+                    t.HasCheckConstraint("CK_CuotaSocio_Periodo", $"anio >= {RangosCuota.AnioMin} AND anio <= {RangosCuota.AnioMax} AND mes >= 1 AND mes <= 12");
+                    t.HasCheckConstraint("CK_CuotaSocio_Monto", "monto > 0");
+                    // Pagada si y solo si tiene fecha de pago.
+                    t.HasCheckConstraint("CK_CuotaSocio_Pago",
+                        "(estado = 'Pagada' AND fecha_pago IS NOT NULL) OR (estado = 'Pendiente' AND fecha_pago IS NULL)");
+                });
+                e.HasQueryFilter(c => c.FechaBaja == null && (
+                    _actual.EsProcesoDeSistema
+                    || _actual.Rol == RolUsuario.SuperAdministrador
+                    || (_actual.GimnasioId != null && c.GimnasioId == _actual.GimnasioId)
+                    || (_actual.SocioId != null && c.SocioId == _actual.SocioId)));
+                e.Property(c => c.Estado).HasConversion<string>().HasMaxLength(20);
+                e.Property(c => c.OrigenDatos).HasConversion<string>().HasMaxLength(30);
+                e.Property(c => c.Monto).HasPrecision(10, 2);
+                e.Property(c => c.Vencimiento).HasColumnType("date");
+                e.Property(c => c.FechaPago).HasColumnType("date");
+                e.HasOne(c => c.Socio).WithMany().HasForeignKey(c => c.SocioId).OnDelete(DeleteBehavior.Restrict);
+                e.HasOne<Gimnasio>().WithMany().HasForeignKey(c => c.GimnasioId).OnDelete(DeleteBehavior.Restrict);
+                // Una cuota por socio y período entre las filas vigentes (generación idempotente).
+                e.HasIndex(c => new { c.SocioId, c.Anio, c.Mes }).IsUnique().HasFilter("fecha_baja IS NULL");
+                e.HasIndex(c => new { c.GimnasioId, c.Anio, c.Mes });
+                e.HasIndex(c => new { c.GimnasioId, c.Estado, c.Vencimiento });
+            });
+
+            // Etapa 10b-1: puntajes de riesgo de abandono (los escribe GymBro.Analytics con su propio rol; sin endpoint).
+            modelBuilder.Entity<PrediccionAbandono>(e =>
+            {
+                e.ToTable("prediccion_abandono", t =>
+                {
+                    t.HasCheckConstraint("CK_PrediccionAbandono_Puntaje", "puntaje >= 0 AND puntaje <= 1");
+                    t.HasCheckConstraint("CK_PrediccionAbandono_OrigenDatos", GuardaEnums.CondicionTexto<OrigenDatos>("origen_datos"));
+                });
+                e.HasQueryFilter(p => p.FechaBaja == null && (
+                    _actual.EsProcesoDeSistema
+                    || _actual.Rol == RolUsuario.SuperAdministrador
+                    || (_actual.GimnasioId != null && p.Socio.GimnasioId == _actual.GimnasioId)));
+                e.Property(p => p.Fecha).HasColumnType("date");
+                e.Property(p => p.Puntaje).HasPrecision(5, 4);
+                e.Property(p => p.VersionModelo).HasMaxLength(80).IsRequired();
+                e.Property(p => p.OrigenDatos).HasConversion<string>().HasMaxLength(30);
+                e.HasOne(p => p.Socio).WithMany().HasForeignKey(p => p.SocioId).OnDelete(DeleteBehavior.Restrict);
+                // Un puntaje por socio, fecha y version (la puntuacion por lotes es idempotente).
+                e.HasIndex(p => new { p.SocioId, p.Fecha, p.VersionModelo }).IsUnique();
+            });        }
 
         /// <summary>
         /// Alertas de las reglas de seguridad (Etapa 10a). Datos de salud: mismo alcance que las sesiones (el propio socio o

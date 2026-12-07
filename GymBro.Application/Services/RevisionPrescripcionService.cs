@@ -32,12 +32,17 @@ namespace GymBro.Application.Services
         private readonly IUsuarioActual _actual;
         private readonly IAuditService _audit;
         private readonly IValidadorPrescripcionService _validador;
+        private readonly IEjercicioRepository _ejercicios;
+        private readonly IBaselineRepository _baseline;
 
         public RevisionPrescripcionService(IPrescripcionEntrenamientoRepository prescripciones, ISocioRepository socios,
             IGimnasioRepository gimnasios, IAsignacionRepository asignaciones, ISocioAccessService acceso,
-            IUsuarioActual actual, IAuditService audit, IValidadorPrescripcionService validador)
+            IUsuarioActual actual, IAuditService audit, IValidadorPrescripcionService validador,
+            IEjercicioRepository ejercicios, IBaselineRepository baseline)
         {
             _validador = validador;
+            _ejercicios = ejercicios;
+            _baseline = baseline;
             _prescripciones = prescripciones;
             _socios = socios;
             _gimnasios = gimnasios;
@@ -98,11 +103,23 @@ namespace GymBro.Application.Services
             // El trainer solo puede revisar rutinas de sus socios asignados.
             await _acceso.AsegurarAccesoAsync(rutina.SocioId);
 
+            var sustituciones = new List<string>();
             if (decision == EstadoPrescripcion.Editada)
             {
                 if (request.Ajustes.Count == 0)
                     throw new ReglaNegocioException("Para marcar la rutina como editada indique al menos un ajuste.");
+                var antes = ClavesDeViolaciones(rutina);
+                sustituciones = await AplicarSustitucionesAsync(rutina, request.Ajustes);
                 AplicarAjustes(rutina, request.Ajustes);
+                if (sustituciones.Count > 0)
+                {
+                    // Etapa 9b-3: una sustitución no puede dejar la rutina con violaciones de límites (R-LIM) que no tenía.
+                    var nuevas = _validador.Validar(rutina, rutina.Socio?.Nivel)
+                        .Where(v => !antes.Contains((v.Codigo, v.Orden))).ToList();
+                    if (nuevas.Count > 0)
+                        throw new ReglaNegocioException("La sustitución deja la rutina fuera de los límites: " +
+                            string.Join(" ", nuevas.Select(v => v.Mensaje)));
+                }
             }
             else if (request.Ajustes.Count > 0)
             {
@@ -121,8 +138,53 @@ namespace GymBro.Application.Services
             }
             await _prescripciones.AddRevisionAsync(revision);
             await _prescripciones.SaveChangesAsync();
-            await _audit.RegistrarAsync("REVISION_RUTINA", nameof(PrescripcionEntrenamiento), rutina.Id.ToString(), decision.ToString());
+            await _audit.RegistrarAsync("REVISION_RUTINA", nameof(PrescripcionEntrenamiento), rutina.Id.ToString(),
+                sustituciones.Count == 0 ? decision.ToString() : $"{decision}; sustituciones: {string.Join("; ", sustituciones)}");
             return Mapear(rutina);
+        }
+
+        private HashSet<(string Codigo, int? Orden)> ClavesDeViolaciones(PrescripcionEntrenamiento rutina) =>
+            _validador.Validar(rutina, rutina.Socio?.Nivel).Select(v => (v.Codigo, v.Orden)).ToHashSet();
+
+        /// <summary>
+        /// Etapa 9b-3 (opción 1, 28/11/2026): la sustitución de un ejercicio es un ajuste más de la decisión Editada. El
+        /// ejercicio nuevo debe ser visible para el gimnasio del socio, estar activo, tener el equipamiento declarado y no
+        /// estar ya en la rutina; no se admite en el protocolo de piernas. Devuelve el detalle para la auditoría.
+        /// </summary>
+        private async Task<List<string>> AplicarSustitucionesAsync(PrescripcionEntrenamiento rutina, IEnumerable<AjusteEjercicioDto> ajustes)
+        {
+            var detalle = new List<string>();
+            foreach (var a in ajustes)
+            {
+                var pe = rutina.EjerciciosPrescritos.FirstOrDefault(e => e.Id == a.PrescripcionEjercicioId)
+                    ?? throw new ReglaNegocioException("Un ejercicio del ajuste no pertenece a la rutina.");
+                if (a.EjercicioId is not Guid nuevoId || nuevoId == pe.EjercicioId) continue;
+
+                if (rutina.ProtocoloCodigo is not null || pe.Rol is not null)
+                    throw new ReglaNegocioException(
+                        "No se sustituyen ejercicios del protocolo de piernas (piernas-1.0): rompería su lista de ejercicios y su trazabilidad.");
+                if (rutina.EjerciciosPrescritos.Any(l => l.Id != pe.Id && l.FechaBaja == null && l.EjercicioId == nuevoId))
+                    throw new ReglaNegocioException("El ejercicio elegido ya está en la rutina.");
+
+                // El filtro global ya excluye inactivos, dados de baja y propios de otro gimnasio para el personal.
+                var nuevo = await _ejercicios.GetByIdAsync(nuevoId);
+                var gimnasioSocio = rutina.Socio?.GimnasioId;
+                if (nuevo is null || (nuevo.GimnasioId is Guid g && g != gimnasioSocio))
+                    throw new ReglaNegocioException("El ejercicio elegido no está disponible para el gimnasio del socio.");
+                if (gimnasioSocio is Guid gid)
+                {
+                    var factibles = await _baseline.GetTiposEquipamientoFactiblesAsync(gid);
+                    if (factibles is not null && (nuevo.TipoEquipamientoId is not Guid tipo || !factibles.Contains(tipo)))
+                        throw new ReglaNegocioException("El gimnasio no tiene declarado el equipamiento que necesita el ejercicio elegido.");
+                }
+
+                var anterior = pe.EjercicioId;
+                await _prescripciones.CambiarEjercicioAsync(pe, nuevoId);
+                pe.FechaModificacion = DateTime.UtcNow;
+                rutina.EsModificada = true;
+                detalle.Add($"orden {pe.Orden}: {anterior} -> {nuevoId}");
+            }
+            return detalle;
         }
 
         private static void AplicarAjustes(PrescripcionEntrenamiento rutina, IEnumerable<AjusteEjercicioDto> ajustes)

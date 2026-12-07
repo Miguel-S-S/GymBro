@@ -165,6 +165,12 @@
         public int? RIRObjetivo { get; set; }
         public int? DescansoObjetivoSegundos { get; set; }
         public string? Observaciones { get; set; }
+
+        /// <summary>
+        /// Etapa 9b-3 (opción 1 aprobada el 28/11/2026): ejercicio que reemplaza al de la línea, por ejemplo un sustituto
+        /// sugerido. Solo con la decisión Editada; no se admite en el protocolo de piernas. Null = no se cambia.
+        /// </summary>
+        public Guid? EjercicioId { get; set; }
     }
 
     public class RevisarRutinaRequest

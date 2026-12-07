@@ -222,6 +222,7 @@ namespace GymBro.Tests
             public Task<IEnumerable<PrescripcionEntrenamiento>> GetPendientesDeRevisionAsync() => throw new NotSupportedException();
             public Task<PrescripcionEntrenamiento?> GetForRevisionAsync(Guid id) => throw new NotSupportedException();
             public Task AddRevisionAsync(RevisionPrescripcion revision) => throw new NotSupportedException();
+            public Task CambiarEjercicioAsync(PrescripcionEjercicio linea, Guid ejercicioId) => throw new NotSupportedException();
             public Task SaveChangesAsync() => Task.CompletedTask;
         }
 

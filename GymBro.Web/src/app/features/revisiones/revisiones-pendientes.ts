@@ -42,7 +42,7 @@ import { SustitutosPanel } from './sustitutos-panel';
             <app-rutina-ejercicio-card [ejercicio]="e" [editable]="editando() === r.id" />
             <!-- Etapa 9b-2: sugerencia de sustitutos (no en el protocolo de piernas). -->
             @if (editando() !== r.id && r.origenGeneracion !== 'PROTOCOLO_PIERNAS_DETERMINISTA') {
-              <app-sustitutos-panel [rutinaId]="r.id" [lineaId]="e.id" />
+              <app-sustitutos-panel [rutinaId]="r.id" [lineaId]="e.id" (usar)="usarSustituto(r, e, $event)" />
             }
           }
 
@@ -113,6 +113,20 @@ export class RevisionesPendientes {
     this.editando.set(null);
   }
 
+  /**
+   * Etapa 9b-3: pone la rutina en edición con el ejercicio de la línea cambiado por el sustituto elegido. No se guarda
+   * nada hasta "Guardar cambios"; "Cancelar" restaura el ejercicio original.
+   */
+  usarSustituto(r: RutinaPendiente, linea: RutinaEjercicio, s: { ejercicioId: string; nombre: string }): void {
+    this.editando.set(r.id);
+    this.rechazando.set(null);
+    this.rutinas.update((l) => l.map((x) => x.id !== r.id ? x : {
+      ...x,
+      ejercicios: x.ejercicios.map((e) => (e.id === linea.id ? { ...e, ejercicioId: s.ejercicioId, ejercicio: s.nombre } : e)),
+    }));
+    this.snack.open(`${linea.ejercicio} → ${s.nombre}. Confirmá con "Guardar cambios".`, 'Cerrar', { duration: 5000 });
+  }
+
   rechazar(r: RutinaPendiente): void {
     // Primer clic: pide el motivo. Segundo clic con motivo cargado: envía.
     if (this.rechazando() !== r.id) {
@@ -157,7 +171,8 @@ export class RevisionesPendientes {
     for (const e of r.ejercicios) {
       const o = originales.find((x) => x.id === e.id);
       if (!o) continue;
-      const cambio =
+      const sustituido = e.ejercicioId !== o.ejercicioId;
+      const cambio = sustituido ||
         e.seriesObjetivo !== o.seriesObjetivo || e.repeticionesMinimas !== o.repeticionesMinimas ||
         e.repeticionesMaximas !== o.repeticionesMaximas || e.rirObjetivo !== o.rirObjetivo ||
         e.descansoObjetivoSegundos !== o.descansoObjetivoSegundos;
@@ -169,6 +184,7 @@ export class RevisionesPendientes {
         repeticionesMaximas: e.repeticionesMaximas,
         rirObjetivo: e.rirObjetivo ?? undefined,
         descansoObjetivoSegundos: e.descansoObjetivoSegundos,
+        ...(sustituido ? { ejercicioId: e.ejercicioId } : {}),
       });
     }
     return ajustes;

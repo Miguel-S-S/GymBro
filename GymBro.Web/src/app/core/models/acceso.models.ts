@@ -103,6 +103,8 @@ export interface AjusteEjercicio {
   rirObjetivo?: number;
   descansoObjetivoSegundos?: number;
   observaciones?: string;
+  /** Etapa 9b-3: ejercicio que reemplaza al de la línea (solo con la decisión Editada). */
+  ejercicioId?: string;
 }
 
 export interface RevisarRutina {

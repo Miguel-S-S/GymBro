@@ -36,6 +36,19 @@ describe('SustitutosPanel (Etapa 9b-2)', () => {
     expect(texto()).toContain('No se aplica sola');
   });
 
+  it('Usar este sustituto emite el ejercicio elegido (Etapa 9b-3)', async () => {
+    const api = { sugerir: vi.fn(() => of(respuesta({}))) };
+    const { f } = await montar(api);
+    const emitidos: { ejercicioId: string; nombre: string }[] = [];
+    f.componentInstance.usar.subscribe((x) => emitidos.push(x));
+    f.componentInstance.abierto.set(true);
+    f.componentInstance.motivo = 'molestia lumbar';
+    f.componentInstance.pedir();
+    f.detectChanges();
+    (f.nativeElement as HTMLElement).querySelector<HTMLButtonElement>('button.usar')!.click();
+    expect(emitidos).toEqual([{ ejercicioId: 'c1', nombre: 'Prensa' }]);
+  });
+
   it('una salida descartada se informa sin mostrar sugerencias', async () => {
     const api = { sugerir: vi.fn(() => of(respuesta({ descartada: true, motivoDescarte: 'candidato_fuera_del_conjunto', sugerencias: [] }))) };
     const { f, texto } = await montar(api);

@@ -1,5 +1,5 @@
 import { HttpClient } from '@angular/common/http';
-import { Component, Injectable, inject, input, signal } from '@angular/core';
+import { Component, Injectable, inject, input, output, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
 import { MatFormFieldModule } from '@angular/material/form-field';
@@ -42,8 +42,9 @@ const DESCARTES: Record<string, string> = {
 
 /**
  * Etapa 9b-2: sugerencia de sustitutos para el Dueño o el Personal Trainer en la pantalla de revisión. Es solo una
- * sugerencia del modelo local: no modifica la rutina y nunca se muestra al Socio. Aplicarla queda pendiente de una
- * decisión de diseño (ver el informe de la etapa).
+ * sugerencia del modelo local: no modifica la rutina y nunca se muestra al Socio.
+ * Etapa 9b-3: "Usar este sustituto" avisa a la pantalla de revisión, que pone la rutina en edición con el ejercicio
+ * cambiado; el cambio se guarda solo cuando el revisor confirma con "Guardar cambios" (decisión Editada).
  */
 @Component({
   selector: 'app-sustitutos-panel',
@@ -70,7 +71,12 @@ const DESCARTES: Record<string, string> = {
             <p class="aviso">{{ descarte(r.motivoDescarte) }}</p>
           } @else {
             @for (s of r.sugerencias; track s.ejercicioId) {
-              <div class="sugerencia"><strong>{{ s.nombre }}</strong><span>{{ s.justificacion }}</span></div>
+              <div class="sugerencia">
+                <strong>{{ s.nombre }}</strong><span>{{ s.justificacion }}</span>
+                <button mat-stroked-button type="button" class="usar" (click)="usar.emit({ ejercicioId: s.ejercicioId, nombre: s.nombre })">
+                  <mat-icon>swap_horiz</mat-icon> Usar este sustituto
+                </button>
+              </div>
             } @empty {
               <p class="meta">El modelo no encontró un sustituto adecuado entre los candidatos.</p>
             }
@@ -90,6 +96,7 @@ const DESCARTES: Record<string, string> = {
     .aviso { color: var(--mat-sys-error); font: var(--mat-sys-body-small); }
     .sugerencia { display: grid; gap: 2px; padding: 6px 0; border-top: 1px solid var(--mat-sys-outline-variant); }
     .sugerencia span { font: var(--mat-sys-body-small); }
+    .sugerencia .usar { justify-self: start; margin-top: 4px; }
   `,
 })
 export class SustitutosPanel {
@@ -97,6 +104,8 @@ export class SustitutosPanel {
 
   readonly rutinaId = input.required<string>();
   readonly lineaId = input.required<string>();
+  /** Etapa 9b-3: el revisor eligió una sugerencia para aplicarla en la edición de la rutina. */
+  readonly usar = output<{ ejercicioId: string; nombre: string }>();
 
   readonly abierto = signal(false);
   readonly pidiendo = signal(false);

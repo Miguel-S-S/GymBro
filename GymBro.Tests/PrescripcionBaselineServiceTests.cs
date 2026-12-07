@@ -172,6 +172,27 @@ namespace GymBro.Tests
         }
 
         [Fact]
+        public async Task Observaciones_NoMuestranTextoLibreDelDatasetNiDieta()
+        {
+            var rutina = await Servicio(RepoCompleto()).GenerarAsync(SocioId);
+
+            Assert.DoesNotContain("Rutina estándar", rutina.Observaciones);   // CategoriaRutina del fixture
+            Assert.DoesNotContain("Dieta", rutina.Observaciones);
+            Assert.Contains("Orientación general del perfil: Hidratación adecuada.", rutina.Observaciones);
+        }
+
+        [Theory]
+        [InlineData("RUTINA_FUERZA_HIPERTROFIA", "fuerza e hipertrofia")]
+        [InlineData("RUTINA_CARDIO_QUEMA_CALORICA", "trabajo cardiovascular y gasto calórico")]
+        [InlineData("RUTINA_ADAPTADA_SALUD", "rutina adaptada a condiciones de salud")]
+        [InlineData(" RUTINA_FUERZA_HIPERTROFIA ", "fuerza e hipertrofia")]
+        [InlineData("OTRO_CODIGO", "OTRO_CODIGO")]
+        [InlineData("", null)]
+        [InlineData(null, null)]
+        public void OrientacionEnEspanol_TraduceLosCodigosDeLaMatriz(string? codigo, string? esperado) =>
+            Assert.Equal(esperado, PrescripcionBaselineService.OrientacionEnEspanol(codigo));
+
+        [Fact]
         public async Task MedicionSinIMCNiPesoYAltura_LanzaReglaDeNegocio()
         {
             var repo = RepoCompleto();

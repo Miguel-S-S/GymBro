@@ -185,6 +185,12 @@ namespace GymBro.Tests.Integration
             Assert.Equal(("Pagada", (DateOnly?)Hoy, false), (pagada!.Estado, pagada.FechaPago, pagada.Vencida));
             Assert.Equal(HttpStatusCode.BadRequest, (await dueno1.PutAsJsonAsync($"/api/cuotas/{deA.Id}/pago", new { })).StatusCode);
 
+            // Pruebas manuales del 07/12/2026: la auditoria de cuotas usa el mismo formato de accion que el resto.
+            var acciones = await _e.ContarAsync(db => db.AuditLogs.IgnoreQueryFilters().CountAsync(x => x.Accion == "PAGO_CUOTA" && x.EntidadId == deA.Id.ToString()));
+            Assert.Equal(1, acciones);
+            Assert.True(await _e.ContarAsync(db => db.AuditLogs.IgnoreQueryFilters().CountAsync(x => x.Accion == "GENERACION_CUOTAS" && x.EntidadId == "2029-06")) >= 1);
+            Assert.Equal(0, await _e.ContarAsync(db => db.AuditLogs.IgnoreQueryFilters().CountAsync(x => x.Accion == "GenerarCuotas" || x.Accion == "RegistrarPagoCuota")));
+
             var despues = await dueno1.GetFromJsonAsync<List<Cuota>>("/api/cuotas/morosos");
             Assert.DoesNotContain(despues!, c => c.Id == deA.Id);
             Assert.Contains(despues!, c => c.SocioId == _e.SocioB.Id && c.Anio == 2029 && c.Mes == 6);

@@ -7,13 +7,15 @@ sin traducir en cada consulta. Lo hace así por latencia, porque el resultado es
 
 | Campo | Mecanismo | Dónde queda |
 |---|---|---|
-| Nombre, preparación, ejecución | Modelo local de Ollama, temperatura 0, semilla 42, con el glosario de `GymBro.IA/glosario_catalogo.json` como restricción | Se reemplaza el texto visible |
+| Nombre, preparación, ejecución | Modelo de lenguaje elegido con `--proveedor` (Ollama local, Groq o Gemini), temperatura 0, con el glosario de `GymBro.IA/glosario_catalogo.json` como restricción | Se reemplaza el texto visible |
 | Músculo principal, sinergistas, estabilizadores | Diccionario determinista revisado a mano; si una parte no está en el diccionario, esa lista pasa al modelo | Se reemplaza el texto visible |
 | Zona objetivo | Diccionario determinista en el cliente (`core/util/catalogo-etiquetas.ts`) | No se modifica en la base: la usan los alias de zona del baseline |
 | Equipamiento | Nombre del tipo normalizado (Etapa 9a-2), que ya está en español | No se modifica en la base: lo usa el mapeo de equipamiento |
 
 El texto original se conserva en `ejercicios.texto_original` (jsonb). La versión del glosario y el modelo quedan en
-`ejercicios.traduccion_version`, por ejemplo `glosario-1.0/qwen2.5:7b`. Solo se procesan los ejercicios con
+`ejercicios.traduccion_version`: con Ollama, `glosario-1.0/<modelo>` (por ejemplo `glosario-1.0/phi3:latest`); con una
+API, `glosario-1.0/<proveedor>:<modelo>` (por ejemplo `glosario-1.0/groq:qwen/qwen3.8-27b`). Así la auditoría muestra
+con qué proveedor y modelo se tradujo cada fila. Solo se procesan los ejercicios con
 `origen = 'Dataset'` que todavía no tienen traducción. Los del proyecto y los propios del gimnasio ya se escriben en español.
 
 Al traducir el **nombre**, el modelo recibe como contexto de referencia el músculo principal (ya traducido por el
@@ -32,17 +34,92 @@ original (salvo textos de una palabra), sin restos de etiquetas ni de la palabra
 "original -> traducción" y, en el nombre, como máximo 120 caracteres y max(10, 3 × palabras del original) palabras, sin
 punto final ni dos puntos. Si alguno falla, la fila queda sin traducir y se informa como `[OMITIDO]`.
 
-### Robustez ante cortes y equipos lentos
+## Proveedor del modelo (decisión del 09/12/2026)
+
+### Por qué se dejó de usar Ollama local para el lote completo
+
+En el equipo del autor (i7-1165G7, 16 GB de RAM, sin GPU dedicada) `phi3:latest` (~3,9 GB) deja unos 2,3 GB libres y el
+sistema pagina en el disco (RAM al 89–97 %). Aun con `OLLAMA_KEEP_ALIVE=0` y `OLLAMA_NUM_PARALLEL=1`, el primer
+ejercicio tardó unos 45 s y los siguientes dieron `TimeoutError` a los 180 s por intento; el proceso de Ollama llegó a
+quedar trabado en `Stopping...` con la CPU al 100 %. Con esas cifras el catálogo no es viable en local. Ollama sigue
+disponible (`--proveedor ollama`, opción por defecto) para equipos con más memoria o con GPU.
+
+### Opción elegida: API compatible con OpenAI con plan gratuito (Groq por defecto, Gemini como alternativa)
+
+El script llama a `/chat/completions` de Groq o de Gemini (AI Studio) desde la máquina del autor. Se descartó el flujo en
+Google Colab con GPU T4 porque obliga a exportar los pendientes, levantar Ollama en una sesión que se corta y reimportar
+un archivo de actualización: suma pasos manuales donde se puede perder la auditoría, mientras que con la API el script
+conserva sin cambios la conexión a PostgreSQL, el glosario determinista, `texto_original`, el commit por fila y la
+reanudación idempotente. Colab queda como alternativa si ninguna API gratuita alcanzara.
+
+| Criterio | Groq (elegido) | Gemini (AI Studio) | Ollama local (CPU) |
+|---|---|---|---|
+| Límites gratuitos publicados | Sí, por modelo, en la documentación oficial | Solo visibles en AI Studio con la cuenta iniciada | Sin cuota; limita el hardware |
+| Señal ante el límite | 429 con cabecera `retry-after` | 429 con `retryDelay` en el cuerpo | — |
+| Uso del contenido enviado | La documentación dice que por defecto no retiene los datos de inferencia (salvo registros de abuso hasta 30 días) | El plan gratuito declara "Content used to improve our products" | Queda en el equipo |
+| Integración | Misma API para ambos proveedores (`TraductorApi`); solo cambian la URL, la clave y el modelo | Ídem | `TraductorOllama` |
+
+Límites del plan gratuito de Groq consultados el 09/12/2026 en
+[console.groq.com/docs/rate-limits](https://console.groq.com/docs/rate-limits) (pueden cambiar; la consola de cada cuenta
+muestra los vigentes en *Settings → Limits*): `qwen/qwen3.8-27b`, `openai/gpt-oss-120b` y `openai/gpt-oss-20b`, cada
+uno con 30 pedidos/min, 1.000 pedidos/día, 8.000 tokens/min y 200.000 tokens/día. El modelo por defecto es
+`qwen/qwen3.8-27b` con `reasoning_effort: none`, que según la documentación de Groq no usa tokens de razonamiento
+(GPT-OSS no permite apagarlo; su mínimo es `low`, que gasta tokens de la cuota).
+
+**Datos enviados:** solo nombres, preparación y ejecución de ejercicios de un dataset público de Kaggle. No se envían
+datos de socios ni ningún dato personal, así que el uso del contenido por el proveedor no plantea un problema de
+privacidad; igual queda registrado aquí.
+
+**Cuánto tarda (estimación, no medición):** con el pedido actual (una llamada por campo de texto, con el glosario), el
+catálogo del dataset (hasta 597 ejercicios, las filas de `gym_exercise_dataset.csv`) requiere unas 1.800 llamadas y del orden de 450.000 tokens. El
+cuello de botella son los 200.000 tokens/día de un modelo, así que con Groq el lote completo lleva **unos 2 a 3 días**,
+con corridas de unos 30 a 40 minutos por día hasta agotar la cuota. Cuando la cuota se agota, el script se detiene solo
+(ver más abajo) y al día siguiente retoma lo que falta. No conviene repartir el catálogo entre varios modelos para
+terminar antes: cada fila quedaría traducida por un modelo distinto y la revisión por muestreo dejaría de describir
+un único procedimiento.
+
+**Parámetros por proveedor:**
+
+| | Groq | Gemini |
+|---|---|---|
+| Clave | `GROQ_API_KEY` | `GEMINI_API_KEY` |
+| Modelo por defecto | `qwen/qwen3.8-27b` | `gemini-2.5-flash` |
+| `reasoning_effort` (auto) | `none` en Qwen 3, `low` en GPT-OSS | `none` en Gemini 2.5 |
+| Semilla | 42 | No se manda: la documentación de compatibilidad no la menciona |
+| Pausa mínima entre llamadas | 2 s (30 pedidos/min) | 4 s |
+| Tiempo máximo por llamada | 60 s | 60 s |
+
+Temperatura 0 en todos los casos. Una API remota no garantiza resultados idénticos entre corridas aunque se fije la
+semilla; la reproducibilidad del procedimiento se apoya en `texto_original`, la versión guardada y la revisión por
+muestreo, no en volver a obtener el mismo texto.
+
+### Impacto en el informe
+
+- **Caps. 3 y 4:** el cambio de Ollama local a una API externa con plan gratuito, el modelo realmente usado (el que
+  quede en `traduccion_version`) y el motivo (diagnóstico de memoria y tiempos en CPU) deben reflejarse en el Capítulo 3
+  (herramientas) y en el Capítulo 4 (resultados y desvíos). Ollama sigue siendo el proveedor del microservicio de IA
+  (`main.py`, `sustitutos.py`); este cambio solo afecta al lote de traducción.
+- **Revisión humana:** la muestra de 30 ejercicios revisados a mano (`--muestra 30`) sigue siendo necesaria con
+  cualquier proveedor. Es la única evidencia de calidad de la traducción.
+
+### Robustez ante cortes, equipos lentos y límites de la API
 
 En una CPU con `phi3:latest`, cada ejercicio tarda unos 40 a 50 segundos y algunas llamadas superaron los 300 segundos.
 
 - **Commit incremental:** cada fila guardada se confirma en la base enseguida (`--commit-cada 1`). Con `--commit-cada N`
   se confirma cada N filas y el resto al final. Un corte (error, Ctrl+C, apagado) solo puede perder las filas sin
   confirmar, que se vuelven a traducir en la próxima ejecución.
-- **Reintentos:** ante `TimeoutError`, `URLError` (Ollama caído o conexión cortada) o `HTTPError` 5xx, 408 o 429, cada
+- **Reintentos:** ante `TimeoutError`, `URLError` (servicio caído o conexión cortada) o `HTTPError` 5xx o 408, cada
   llamada se reintenta hasta `--reintentos` veces, con una espera que crece (`--espera`, por defecto 5 s, luego 10 s).
-  Un HTTP 4xx distinto (por ejemplo, 404 porque el modelo no está instalado) no se reintenta.
-- **Fila con error:** si una fila falla después de los reintentos, o Ollama devuelve una respuesta inesperada, se informa
+  Un HTTP 4xx distinto (por ejemplo, 404 porque el modelo no está instalado o 400 por un parámetro no aceptado) no se
+  reintenta.
+- **Límite de la API (429):** se espera lo que indica el proveedor (`retry-after` en Groq, `retryDelay` en Gemini; si no
+  dice nada, una espera exponencial) y se repite el mismo pedido sin gastar reintentos. Si pide esperar más de
+  `--max-espera-429` segundos (por defecto 90), o hubo 8 esperas seguidas, se interpreta como cuota diaria agotada: el
+  lote informa `[DETENIDO]`, confirma lo pendiente y termina con **código 3**. Volver a ejecutar al día siguiente retoma
+  lo que falta. Lo mismo ocurre si la clave es rechazada (401/403); el mensaje nunca muestra la clave.
+- **Pausa entre llamadas:** `--pausa` fija un mínimo de segundos entre pedidos para no chocar con el límite por minuto.
+- **Fila con error:** si una fila falla después de los reintentos, o el modelo devuelve una respuesta inesperada, se informa
   como `[ERROR]` y el lote sigue con la próxima. Esa fila no llega a ejecutar SQL, así que la transacción queda sana.
   Tras `--max-errores-seguidos` filas seguidas con error (por defecto 3) el lote se detiene, confirma lo pendiente y
   termina con código 2. Ante un error de base de datos u otro inesperado, se hace `rollback` de lo no confirmado y se
@@ -51,28 +128,39 @@ En una CPU con `phi3:latest`, cada ejercicio tarda unos 40 a 50 segundos y algun
 ## Cómo ejecutarlo
 
 1. Aplicar la migración `Etapa9a3_TraduccionCatalogo` (la API lo hace al iniciar, o con `dotnet ef database update`).
-2. Con Ollama en marcha y un modelo de generación instalado, desde `GymBro.IA`:
+2. Con Groq (recomendado en equipos sin GPU), desde `GymBro.IA` en PowerShell. La clave se crea en
+   [console.groq.com/keys](https://console.groq.com/keys) y **no se guarda en el repositorio**:
 
    ```powershell
-   $env:POSTGRES_PASSWORD = "<contraseña>"; $env:OLLAMA_MODELO_TRADUCCION = "<modelo>"
-   python traducir_catalogo.py --dry-run --limite 10   # prueba sin guardar
-   python traducir_catalogo.py                          # traduce y guarda
+   $env:POSTGRES_PASSWORD = "<contraseña>"; $env:GROQ_API_KEY = "<clave>"
+   python traducir_catalogo.py --proveedor groq --dry-run --limite 3   # prueba sin guardar (sí consume cuota)
+   python traducir_catalogo.py --proveedor groq --limite 5            # 5 ejercicios reales
+   python traducir_catalogo.py --proveedor groq                       # el resto; repetir cada día hasta terminar
    ```
 
-   Se puede cortar y volver a ejecutar: retoma lo que falta.
+   Con Gemini: `$env:GEMINI_API_KEY = "<clave>"` (de [aistudio.google.com/apikey](https://aistudio.google.com/apikey)) y
+   `--proveedor gemini`. Con Ollama local: `$env:OLLAMA_MODELO_TRADUCCION = "<modelo>"` y sin `--proveedor`.
+   Se puede cortar y volver a ejecutar: retoma lo que falta. **Todo el catálogo debería traducirse con el mismo
+   proveedor y modelo** (ver arriba).
 
    | Opción | Por defecto | Para qué |
    |---|---|---|
-   | `--dry-run` | no | Traduce y muestra, sin guardar ni confirmar nada |
+   | `--proveedor` | `ollama` | `ollama`, `groq` o `gemini` |
+   | `--modelo M` | ver tabla de proveedores | Modelo a usar (con Ollama, también `OLLAMA_MODELO_TRADUCCION`) |
+   | `--esfuerzo-razonamiento` | `auto` | `reasoning_effort` para las API; `omitir` no lo manda |
+   | `--dry-run` | no | Traduce y muestra, sin guardar ni confirmar nada (con una API, igual consume cuota) |
    | `--limite N` | 1000 | Cantidad máxima de ejercicios pendientes a procesar |
    | `--muestra N` | — | Exporta la muestra para revisión y termina (no llama al modelo) |
    | `--commit-cada N` | 1 | Confirma en la base cada N filas guardadas |
-   | `--reintentos N` | 2 | Reintentos por llamada a Ollama ante tiempo agotado o error de red/HTTP |
+   | `--reintentos N` | 2 | Reintentos por llamada ante tiempo agotado o error de red/HTTP 5xx |
    | `--espera S` | 5 | Segundos antes del primer reintento (crece en cada intento) |
-   | `--timeout S` | 300 | Tiempo máximo por llamada a Ollama |
+   | `--timeout S` | 300 (Ollama) / 60 (API) | Tiempo máximo por llamada |
+   | `--pausa S` | 0 / 2 (Groq) / 4 (Gemini) | Mínimo de segundos entre llamadas |
+   | `--max-espera-429 S` | 90 | Si un 429 pide esperar más, el lote se detiene (cuota diaria) |
    | `--max-errores-seguidos N` | 3 | Detiene el lote tras N filas seguidas con error; 0 = sin tope |
 
-   Ejemplo para una CPU lenta: `python traducir_catalogo.py --limite 20 --timeout 600 --reintentos 2`.
+   Códigos de salida: 0 terminó; 2 se detuvo por errores seguidos; 3 se detuvo por cuota agotada o clave rechazada.
+   `TRADUCCION_API_URL` permite apuntar a otra URL compatible (las pruebas usan un servidor local simulado).
 3. **Revisión por muestreo:** `python traducir_catalogo.py --muestra 30` genera `muestra_traduccion.csv` con el original
    y la traducción de 30 ejercicios elegidos al azar con semilla fija. Una persona marca cada fila como correcta o no.
    El informe debe describir el resultado como "traducción automática revisada por muestreo", con el tamaño de la muestra
@@ -80,7 +168,10 @@ En una CPU con `phi3:latest`, cada ejercicio tarda unos 40 a 50 segundos y algun
 
 ## Límites
 
-- **No se ejecutó todavía** sobre la base del autor: falta elegir el modelo (PUNTO DE ESPERA 2) y la revisión por muestreo.
+- **No se ejecutó todavía** sobre la base del autor: el soporte de Groq y Gemini está probado solo contra un servidor
+  simulado (pedido, cabeceras, 429, 401, 5xx, lote completo), no contra las API reales. Falta la primera corrida real y
+  la revisión por muestreo.
+- Las cifras de tiempo y tokens del lote con Groq son una estimación hecha sobre los textos del CSV, no una medición.
 - La versión guardada (`glosario-1.0/<modelo>`) no distingue el pedido al modelo: las filas que ya se hayan guardado
   antes del contexto para el nombre no se vuelven a traducir solas. Si hay nombres mal traducidos, se pueden revertir
   con su `texto_original` y poner `traduccion_version` en NULL para que el lote los retome.

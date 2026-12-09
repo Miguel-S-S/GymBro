@@ -6,24 +6,30 @@ Lote reejecutable: solo procesa los ejercicios del dataset (origen = 'Dataset') 
 Dos mecanismos, como en el plan aprobado de la Etapa 9a:
   1. Diccionario determinista revisado a mano (glosario_catalogo.json) para el músculo principal y las listas de músculos.
      Si una lista tiene una parte fuera del diccionario, esa lista se traduce con el modelo.
-  2. Traducción automática con un modelo local de Ollama para el texto libre (nombre, preparación y ejecución), con
-     temperatura 0, semilla fija y el glosario de términos de entrenamiento como restricción.
+  2. Traducción automática con un modelo de lenguaje para el texto libre (nombre, preparación y ejecución), con
+     temperatura 0 y el glosario de términos de entrenamiento como restricción. El modelo se elige con --proveedor:
+     ollama (local, semilla fija), groq o gemini (API compatible con OpenAI con plan gratuito; clave en GROQ_API_KEY o
+     GEMINI_API_KEY, nunca en el código).
 
 El texto original queda en ejercicios.texto_original (jsonb) y la versión, en ejercicios.traduccion_version
-("glosario-1.0/<modelo>"). Las columnas de categoría que usa la lógica (zona y equipamiento) no se tocan: el cliente
+("glosario-1.0/<modelo>" con Ollama, "glosario-1.0/<proveedor>:<modelo>" con una API). Las columnas de categoría que usa la lógica (zona y equipamiento) no se tocan: el cliente
 las muestra en español con un diccionario. Los embeddings tampoco se regeneran (ver docs/traduccion-catalogo.md).
 
 Al traducir el nombre, el modelo recibe como referencia el músculo principal y un extracto de la preparación y la
 ejecución en inglés, para que no confunda un nombre corto con otro ejercicio. Solo debe devolver el nombre.
 
-Robustez en equipos lentos: cada llamada a Ollama tiene un tiempo máximo (--timeout) y reintentos acotados
-(--reintentos) ante TimeoutError, URLError o HTTPError. Si una fila falla tras agotar los reintentos, se informa como
+Robustez: cada llamada tiene un tiempo máximo (--timeout) y reintentos acotados (--reintentos) ante TimeoutError,
+URLError o HTTPError 5xx/408. Ante un 429 se espera lo que pide el proveedor (Retry-After o retryDelay) sin gastar
+reintentos; si pide más de --max-espera-429 segundos (cuota diaria) o la clave es rechazada (401/403), el lote confirma lo
+hecho y termina con código 3. --pausa fija un mínimo entre llamadas para respetar el límite de pedidos por minuto. Si una fila falla tras agotar los reintentos, se informa como
 [ERROR] y se sigue con la próxima; tras --max-errores-seguidos filas fallidas seguidas, el lote se detiene. Las filas se
 confirman en la base cada --commit-cada filas guardadas (1 por defecto), así un corte no pierde lo ya traducido.
 
 Uso:
-  POSTGRES_PASSWORD=... OLLAMA_MODELO_TRADUCCION=<modelo> python traducir_catalogo.py [--dry-run] [--limite N]
-      [--commit-cada N] [--reintentos N] [--timeout SEG] [--max-errores-seguidos N]
+  POSTGRES_PASSWORD=... GROQ_API_KEY=... python traducir_catalogo.py --proveedor groq [--modelo M] [--dry-run]
+      [--limite N] [--commit-cada N] [--reintentos N] [--timeout SEG] [--pausa SEG] [--max-espera-429 SEG]
+      [--max-errores-seguidos N]
+  POSTGRES_PASSWORD=... OLLAMA_MODELO_TRADUCCION=<modelo> python traducir_catalogo.py [--dry-run] [--limite N] ...
   POSTGRES_PASSWORD=... python traducir_catalogo.py --muestra 30   # CSV para la revisión por muestreo
 """
 import argparse
@@ -206,21 +212,64 @@ def salida_valida(original: str, traduccion: str, campo: str) -> bool:
     return True
 
 
-class TraductorOllama:
-    """Cliente mínimo de Ollama (/api/chat) con temperatura 0 y semilla fija para resultados reproducibles.
+class LoteDetenido(ErrorTraduccion):
+    """Error que no se arregla pasando a la fila siguiente: cuota diaria agotada (429 con una espera mayor que
+    --max-espera-429) o clave rechazada (401/403). El lote confirma lo pendiente y termina."""
 
-    Ante TimeoutError, URLError o HTTPError reintenta hasta `reintentos` veces, con una espera creciente
-    (espera, 2*espera, ...). Los HTTP 4xx distintos de 408 y 429 (por ejemplo, 404 si el modelo no está instalado)
-    no se reintentan porque repetir el pedido no los arregla. Si no lo logra, lanza ErrorTraduccion."""
 
-    def __init__(self, modelo: str, url: str, timeout: float = 300, reintentos: int = 2, espera: float = 5,
-                 dormir=time.sleep, abrir=urllib.request.urlopen, avisar=print):
-        self.modelo = modelo
-        self.url = url.rstrip("/") + "/api/chat"
+# Proveedores con API compatible con OpenAI (/chat/completions). Los límites del plan gratuito NO están en el código:
+# cambian con el tiempo y se consultan en la consola de cada proveedor (ver docs/traduccion-catalogo.md).
+PROVEEDORES = {
+    "groq": {"url": "https://api.groq.com/openai/v1", "clave": "GROQ_API_KEY", "modelo": "qwen/qwen3.8-27b",
+             "semilla": True, "pausa": 2.0},
+    "gemini": {"url": "https://generativelanguage.googleapis.com/v1beta/openai", "clave": "GEMINI_API_KEY",
+               "modelo": "gemini-2.5-flash", "semilla": False, "pausa": 4.0},
+}
+_RETRY_DELAY = re.compile(r'"retryDelay"\s*:\s*"(\d+(?:\.\d+)?)s"')
+_PENSAMIENTO = re.compile(r"<think>.*?</think>", re.DOTALL | re.IGNORECASE)
+
+
+def esfuerzo_por_defecto(proveedor: str, modelo: str):
+    """reasoning_effort que conviene mandar: sin razonamiento cuando el modelo lo permite (menos tokens y latencia).
+    Qwen 3 en Groq y Gemini 2.5 aceptan 'none'; GPT-OSS no, su mínimo es 'low'. None = no se manda el parámetro."""
+    m = modelo.lower()
+    if proveedor == "groq" and "qwen" in m:
+        return "none"
+    if proveedor == "groq" and "gpt-oss" in m:
+        return "low"
+    if proveedor == "gemini" and m.startswith("gemini-2.5"):
+        return "none"
+    return None
+
+
+class _TraductorHttp:
+    """Bucle de reintentos común a Ollama y a las API remotas.
+
+    Ante TimeoutError, URLError o HTTPError 5xx/408 reintenta hasta `reintentos` veces, con una espera creciente
+    (espera, 2*espera, ...). Un HTTP 429 (límite de pedidos o de tokens) se trata aparte: se espera lo que indica el
+    proveedor (cabecera Retry-After o retryDelay en el cuerpo) y no consume reintentos; si esa espera supera
+    `max_espera_429` segundos, o tras `max_esperas_429` esperas seguidas, se lanza LoteDetenido (normalmente es la cuota
+    diaria). 401/403 también detienen el lote. Los demás 4xx no se reintentan: la fila queda con error."""
+
+    nombre = "el modelo"
+
+    def __init__(self, timeout: float = 300, reintentos: int = 2, espera: float = 5, pausa: float = 0,
+                 max_espera_429: float = 90, max_esperas_429: int = 8,
+                 dormir=time.sleep, abrir=urllib.request.urlopen, avisar=print, reloj=time.monotonic):
         self.timeout = timeout
         self.reintentos = reintentos
         self.espera = espera
-        self._dormir, self._abrir, self._avisar = dormir, abrir, avisar
+        self.pausa = pausa
+        self.max_espera_429 = max_espera_429
+        self.max_esperas_429 = max_esperas_429
+        self._dormir, self._abrir, self._avisar, self._reloj = dormir, abrir, avisar, reloj
+        self._ultimo = None
+
+    def _pedido(self, mensajes: list) -> urllib.request.Request:
+        raise NotImplementedError
+
+    def _contenido(self, datos: dict) -> str:
+        raise NotImplementedError
 
     @staticmethod
     def _reintentable(error: Exception) -> bool:
@@ -228,28 +277,121 @@ class TraductorOllama:
             return error.code >= 500 or error.code in (408, 429)
         return isinstance(error, (TimeoutError, urllib.error.URLError, ConnectionError))
 
+    @staticmethod
+    def espera_indicada(error: urllib.error.HTTPError, cuerpo: str):
+        """Segundos que pide esperar el proveedor ante un 429: cabecera Retry-After (Groq) o retryDelay (Gemini)."""
+        valor = error.headers.get("retry-after") if error.headers is not None else None
+        try:
+            if valor is not None:
+                return float(valor)
+        except ValueError:
+            pass
+        m = _RETRY_DELAY.search(cuerpo or "")
+        return float(m.group(1)) if m else None
+
+    def _respetar_pausa(self):
+        """Pausa mínima entre llamadas (--pausa), para no chocar con el límite de pedidos por minuto."""
+        if self.pausa and self._ultimo is not None:
+            faltan = self.pausa - (self._reloj() - self._ultimo)
+            if faltan > 0:
+                self._dormir(faltan)
+        self._ultimo = self._reloj()
+
     def __call__(self, mensajes: list) -> str:
+        intentos = self.reintentos + 1
+        intento, esperas_429 = 1, 0
+        while True:
+            self._respetar_pausa()
+            try:
+                with self._abrir(self._pedido(mensajes), timeout=self.timeout) as r:
+                    datos = r.read().decode("utf-8")
+            except urllib.error.HTTPError as e:
+                cuerpo = ""
+                try:
+                    cuerpo = e.read().decode("utf-8", "replace")[:2000]
+                except Exception:
+                    pass
+                if e.code in (401, 403):
+                    raise LoteDetenido(f"{self.nombre} rechazó la clave (HTTP {e.code}). Revisar la variable de entorno "
+                                       f"de la clave. {cuerpo[:200]}") from e
+                if e.code == 429:
+                    segundos = self.espera_indicada(e, cuerpo)
+                    esperas_429 += 1
+                    if segundos is None:
+                        segundos = min(self.espera * (2 ** (esperas_429 - 1)), self.max_espera_429)
+                    if segundos > self.max_espera_429 or esperas_429 > self.max_esperas_429:
+                        raise LoteDetenido(f"límite de {self.nombre} (HTTP 429, pide esperar {segundos:g} s): "
+                                           f"probablemente la cuota diaria. Volver a ejecutar más tarde. {cuerpo[:200]}") from e
+                    self._avisar(f"  [LIMITE 429] espera de {segundos:g} s ({esperas_429}/{self.max_esperas_429})")
+                    self._dormir(segundos + 0.5)
+                    continue
+                if not self._reintentable(e):
+                    raise ErrorTraduccion(f"{self.nombre} respondió {e} {cuerpo[:200]}".strip()) from e
+                error = e
+            except (TimeoutError, urllib.error.URLError, ConnectionError) as e:
+                error = e
+            else:
+                try:
+                    return self._contenido(json.loads(datos))
+                except (ValueError, KeyError, TypeError, IndexError) as e:
+                    raise ErrorTraduccion(f"respuesta inesperada de {self.nombre}: {datos[:200]}") from e
+            if intento >= intentos:
+                raise ErrorTraduccion(f"{type(error).__name__} tras {intentos} intento(s): {error}") from error
+            pausa = self.espera * intento
+            self._avisar(f"  [REINTENTO {intento}/{self.reintentos}] {type(error).__name__}: {error}. Espera de {pausa:g} s")
+            self._dormir(pausa)
+            intento += 1
+
+
+class TraductorOllama(_TraductorHttp):
+    """Cliente mínimo de Ollama local (/api/chat) con temperatura 0 y semilla fija para resultados reproducibles."""
+
+    nombre = "Ollama"
+
+    def __init__(self, modelo: str, url: str, **kwargs):
+        super().__init__(**kwargs)
+        self.modelo = modelo
+        self.url = url.rstrip("/") + "/api/chat"
+
+    def _pedido(self, mensajes):
         cuerpo = json.dumps({"model": self.modelo, "messages": mensajes, "stream": False,
                              "options": {"temperature": 0, "seed": 42}}).encode("utf-8")
-        intentos = self.reintentos + 1
-        for intento in range(1, intentos + 1):
-            pedido = urllib.request.Request(self.url, data=cuerpo, headers={"Content-Type": "application/json"})
-            try:
-                with self._abrir(pedido, timeout=self.timeout) as r:
-                    datos = r.read().decode("utf-8")
-            except (TimeoutError, urllib.error.URLError, ConnectionError) as e:
-                if not self._reintentable(e):
-                    raise ErrorTraduccion(f"Ollama respondió {e}") from e
-                if intento == intentos:
-                    raise ErrorTraduccion(f"{type(e).__name__} tras {intentos} intento(s): {e}") from e
-                pausa = self.espera * intento
-                self._avisar(f"  [REINTENTO {intento}/{self.reintentos}] {type(e).__name__}: {e}. Espera de {pausa:g} s")
-                self._dormir(pausa)
-                continue
-            try:
-                return json.loads(datos)["message"]["content"]
-            except (ValueError, KeyError, TypeError) as e:
-                raise ErrorTraduccion(f"respuesta inesperada de Ollama: {datos[:200]}") from e
+        return urllib.request.Request(self.url, data=cuerpo, headers={"Content-Type": "application/json"})
+
+    def _contenido(self, datos):
+        return datos["message"]["content"]
+
+
+class TraductorApi(_TraductorHttp):
+    """Cliente de una API compatible con OpenAI (/chat/completions): Groq o Gemini (AI Studio). Temperatura 0; semilla
+    fija donde el proveedor la documenta (Groq); reasoning_effort para apagar o acotar el razonamiento del modelo.
+    La clave va solo en la cabecera Authorization y nunca se imprime."""
+
+    def __init__(self, proveedor: str, modelo: str, clave: str, url: str = None, esfuerzo: str = None, **kwargs):
+        super().__init__(**kwargs)
+        datos = PROVEEDORES[proveedor]
+        self.nombre = proveedor.capitalize()
+        self.modelo = modelo
+        self._clave = clave
+        self.url = (url or datos["url"]).rstrip("/") + "/chat/completions"
+        self.semilla = datos["semilla"]
+        self.esfuerzo = esfuerzo
+
+    def _pedido(self, mensajes):
+        cuerpo = {"model": self.modelo, "messages": mensajes, "temperature": 0, "stream": False}
+        if self.semilla:
+            cuerpo["seed"] = 42
+        if self.esfuerzo:
+            cuerpo["reasoning_effort"] = self.esfuerzo
+        return urllib.request.Request(self.url, data=json.dumps(cuerpo).encode("utf-8"),
+                                      headers={"Content-Type": "application/json", "Authorization": f"Bearer {self._clave}",
+                                               "User-Agent": "gymbro-traducir-catalogo"})
+
+    def _contenido(self, datos):
+        contenido = datos["choices"][0]["message"]["content"]
+        if contenido is None:
+            raise KeyError("content vacío")
+        return _PENSAMIENTO.sub("", contenido).strip()
 
 
 def traducir_campo(texto: str, campo: str, glosario: dict, traductor, contexto: dict = None):
@@ -327,12 +469,18 @@ def ejecutar_lote(cur, glosario: dict, traductor, version: str, limite: int, dry
         inicio = reloj()
         try:
             nuevos, fallidos = traducir_fila(fila, glosario, traductor)
+        except LoteDetenido as e:
+            resumen["errores"] += 1
+            salida(f"[DETENIDO] {i}/{len(filas)} {fila['id']}: {e}")
+            resumen["detenido"] = True
+            resumen["motivo"] = "cuota o clave"
+            break
         except ErrorTraduccion as e:
             resumen["errores"] += 1
             errores_seguidos += 1
             salida(f"[ERROR] {i}/{len(filas)} {fila['id']}: {e}. La fila queda sin traducir.")
             if max_errores_seguidos and errores_seguidos >= max_errores_seguidos:
-                salida(f"[DETENIDO] {errores_seguidos} filas seguidas con error: revisar Ollama (--timeout, modelo, memoria).")
+                salida(f"[DETENIDO] {errores_seguidos} filas seguidas con error: revisar el proveedor (--timeout, modelo, red o memoria).")
                 resumen["detenido"] = True
                 break
             continue
@@ -386,20 +534,54 @@ def _segundos(valor: str) -> float:
 
 def crear_parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    p.add_argument("--dry-run", action="store_true", help="traduce y muestra, sin guardar")
+    p.add_argument("--proveedor", choices=("ollama",) + tuple(PROVEEDORES), default="ollama",
+                   help="ollama (local), groq o gemini (API con plan gratuito; clave en GROQ_API_KEY o GEMINI_API_KEY)")
+    p.add_argument("--modelo", help="modelo a usar; por defecto OLLAMA_MODELO_TRADUCCION (ollama), "
+                                    + ", ".join(f"{k}: {v['modelo']}" for k, v in PROVEEDORES.items()))
+    p.add_argument("--esfuerzo-razonamiento", choices=("auto", "omitir", "none", "low", "medium", "high"), default="auto",
+                   help="reasoning_effort para las API (auto: none en Qwen 3 y Gemini 2.5, low en GPT-OSS)")
+    p.add_argument("--dry-run", action="store_true", help="traduce y muestra, sin guardar (igual consume cuota de la API)")
     p.add_argument("--limite", type=int, default=1000)
     p.add_argument("--muestra", type=int, help="exporta una muestra de N filas traducidas a muestra_traduccion.csv y termina")
     p.add_argument("--commit-cada", type=_entero_positivo(1), default=1,
                    help="confirma en la base cada N filas guardadas (por defecto 1: no se pierde nada ante un corte)")
     p.add_argument("--reintentos", type=_entero_positivo(0), default=2,
-                   help="reintentos por llamada a Ollama ante TimeoutError, URLError o HTTPError (por defecto 2)")
+                   help="reintentos por llamada ante TimeoutError, URLError o HTTPError 5xx/408 (por defecto 2)")
     p.add_argument("--espera", type=float, default=5,
                    help="segundos de espera antes del primer reintento; crece en cada intento (por defecto 5)")
-    p.add_argument("--timeout", type=_segundos, default=300,
-                   help="segundos máximos por llamada a Ollama (por defecto 300)")
+    p.add_argument("--timeout", type=_segundos, default=None,
+                   help="segundos máximos por llamada (por defecto 300 con ollama y 60 con las API)")
+    p.add_argument("--pausa", type=float, default=None,
+                   help="segundos mínimos entre llamadas (por defecto 0 con ollama, 2 con groq y 4 con gemini)")
+    p.add_argument("--max-espera-429", type=_segundos, default=90,
+                   help="si un 429 pide esperar más que esto, el lote se detiene: suele ser la cuota diaria (por defecto 90)")
     p.add_argument("--max-errores-seguidos", type=_entero_positivo(0), default=3,
                    help="detiene el lote tras N filas seguidas con error de red o tiempo; 0 = sin tope (por defecto 3)")
     return p
+
+
+def crear_traductor(a, entorno=os.environ):
+    """Devuelve (traductor, etiqueta del modelo para traduccion_version). Sale con un mensaje si falta configuración.
+    Con ollama la etiqueta es el modelo solo (compatible con lo ya documentado); con una API lleva el proveedor
+    adelante ("groq:qwen/qwen3.8-27b") para que la auditoría muestre dónde se tradujo cada fila."""
+    comunes = dict(reintentos=a.reintentos, espera=a.espera, max_espera_429=a.max_espera_429)
+    if a.proveedor == "ollama":
+        modelo = (a.modelo or entorno.get("OLLAMA_MODELO_TRADUCCION") or entorno.get("OLLAMA_MODELO_GENERACION") or "").strip()
+        if not modelo:
+            sys.exit("Definí OLLAMA_MODELO_TRADUCCION (o OLLAMA_MODELO_GENERACION) con un modelo de Ollama instalado, o usá --modelo.")
+        traductor = TraductorOllama(modelo, entorno.get("OLLAMA_HOST", "http://localhost:11434"),
+                                    timeout=a.timeout or 300, pausa=a.pausa or 0, **comunes)
+        return traductor, modelo
+    datos = PROVEEDORES[a.proveedor]
+    clave = (entorno.get(datos["clave"]) or "").strip()
+    if not clave:
+        sys.exit(f"Falta la variable de entorno {datos['clave']} con la clave de {a.proveedor} (ver docs/traduccion-catalogo.md).")
+    modelo = (a.modelo or datos["modelo"]).strip()
+    esfuerzo = {"auto": esfuerzo_por_defecto(a.proveedor, modelo), "omitir": None}.get(a.esfuerzo_razonamiento,
+                                                                                       a.esfuerzo_razonamiento)
+    traductor = TraductorApi(a.proveedor, modelo, clave, url=entorno.get("TRADUCCION_API_URL"), esfuerzo=esfuerzo,
+                             timeout=a.timeout or 60, pausa=datos["pausa"] if a.pausa is None else a.pausa, **comunes)
+    return traductor, f"{a.proveedor}:{modelo}"
 
 
 def main(argv=None):
@@ -412,13 +594,10 @@ def main(argv=None):
             n = exportar_muestra(cur, a.muestra, "muestra_traduccion.csv")
             print(f"Muestra de {n} ejercicios en muestra_traduccion.csv")
             return
-        modelo = (os.environ.get("OLLAMA_MODELO_TRADUCCION") or os.environ.get("OLLAMA_MODELO_GENERACION") or "").strip()
-        if not modelo:
-            sys.exit("Definí OLLAMA_MODELO_TRADUCCION (o OLLAMA_MODELO_GENERACION) con un modelo de Ollama instalado.")
+        traductor, etiqueta = crear_traductor(a)
         glosario = cargar_glosario()
-        traductor = TraductorOllama(modelo, os.environ.get("OLLAMA_HOST", "http://localhost:11434"),
-                                    timeout=a.timeout, reintentos=a.reintentos, espera=a.espera)
-        version = f"{glosario['version']}/{modelo}"[:80]
+        version = f"{glosario['version']}/{etiqueta}"[:80]
+        print(f"Proveedor {a.proveedor}, version {version}{', sin guardar' if a.dry_run else ''}")
         try:
             resumen = ejecutar_lote(cur, glosario, traductor, version, a.limite, a.dry_run, confirmar=conn.commit,
                                     commit_cada=a.commit_cada, max_errores_seguidos=a.max_errores_seguidos)
@@ -430,7 +609,7 @@ def main(argv=None):
             raise
         print(f"Resumen: {resumen} (version {version}{', sin guardar' if a.dry_run else ''})")
         if resumen.get("detenido"):
-            sys.exit(2)
+            sys.exit(3 if resumen.get("motivo") else 2)
     finally:
         conn.close()
 

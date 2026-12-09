@@ -1,7 +1,11 @@
-"""Pruebas de la Etapa 9a-3 (traducción del catálogo). Sin base ni Ollama: cursor y traductor falsos, datos sintéticos."""
+"""Pruebas de la Etapa 9a-3 (traducción del catálogo). Sin base, sin Ollama y sin llamar a ninguna API real: cursor y
+traductor falsos, datos sintéticos y un servidor HTTP local que imita la API compatible con OpenAI de Groq y Gemini."""
 import contextlib
+import http.server
 import io
 import json
+import threading
+import types
 import unittest
 import urllib.error
 
@@ -350,7 +354,8 @@ class ParametrosTests(unittest.TestCase):
     def test_valores_por_defecto_compatibles(self):
         a = t.crear_parser().parse_args([])
         self.assertEqual((a.dry_run, a.limite, a.muestra), (False, 1000, None))
-        self.assertEqual((a.commit_cada, a.reintentos, a.timeout, a.max_errores_seguidos), (1, 2, 300, 3))
+        self.assertEqual((a.commit_cada, a.reintentos, a.timeout, a.max_errores_seguidos), (1, 2, None, 3))
+        self.assertEqual((a.proveedor, a.modelo, a.pausa, a.max_espera_429), ("ollama", None, None, 90))
 
     def test_flags_nuevos_y_validacion(self):
         a = t.crear_parser().parse_args(["--dry-run", "--limite", "20", "--commit-cada", "5", "--reintentos", "0",
@@ -359,6 +364,207 @@ class ParametrosTests(unittest.TestCase):
         for malos in (["--commit-cada", "0"], ["--reintentos", "-1"], ["--timeout", "0"]):
             with self.assertRaises(SystemExit), contextlib.redirect_stderr(io.StringIO()):
                 t.crear_parser().parse_args(malos)
+
+
+class ServidorSimulado:
+    """Servidor HTTP local que imita /chat/completions de una API compatible con OpenAI. `guion` es una lista de
+    respuestas (codigo, cabeceras, cuerpo) que se consumen en orden; cuando se acaba, traduce con `respuestas`."""
+
+    def __init__(self, guion=None, respuestas=None, envoltura=""):
+        self.guion, self.respuestas, self.envoltura = list(guion or []), respuestas or {}, envoltura
+        self.pedidos = []
+        servidor = self
+
+        class Manejador(http.server.BaseHTTPRequestHandler):
+            def log_message(self, *_):
+                pass
+
+            def do_POST(self):
+                cuerpo = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
+                servidor.pedidos.append({"ruta": self.path, "auth": self.headers.get("Authorization"), "cuerpo": cuerpo})
+                if servidor.guion:
+                    codigo, cabeceras, texto = servidor.guion.pop(0)
+                else:
+                    original = cuerpo["messages"][-1]["content"].rsplit("\n", 1)[1]
+                    contenido = servidor.envoltura + servidor.respuestas.get(original, "")
+                    codigo, cabeceras, texto = 200, {}, json.dumps({"choices": [{"message": {"role": "assistant", "content": contenido}}]})
+                datos = texto.encode("utf-8")
+                self.send_response(codigo)
+                for k, v in cabeceras.items():
+                    self.send_header(k, v)
+                self.send_header("Content-Type", "application/json")
+                self.send_header("Content-Length", str(len(datos)))
+                self.end_headers()
+                self.wfile.write(datos)
+
+        self.http = http.server.HTTPServer(("127.0.0.1", 0), Manejador)
+        self.url = f"http://127.0.0.1:{self.http.server_port}/v1"
+        self.hilo = threading.Thread(target=self.http.serve_forever, kwargs={"poll_interval": 0.05}, daemon=True)
+
+    def __enter__(self):
+        self.hilo.start()
+        return self
+
+    def __exit__(self, *_):
+        self.http.shutdown()
+        self.http.server_close()
+
+
+def respuesta_ok(contenido):
+    return 200, {}, json.dumps({"choices": [{"message": {"content": contenido}}]})
+
+
+class ApiSimuladaTests(unittest.TestCase):
+    """TraductorApi contra el servidor simulado, con urllib real y esperas registradas (sin dormir de verdad)."""
+
+    def crear(self, servidor, proveedor="groq", modelo="qwen/qwen3.8-27b", **kwargs):
+        self.esperas, self.avisos = [], []
+        esfuerzo = kwargs.pop("esfuerzo", t.esfuerzo_por_defecto(proveedor, modelo))
+        return t.TraductorApi(proveedor, modelo, "clave-de-prueba", url=servidor.url, esfuerzo=esfuerzo, timeout=5,
+                              dormir=self.esperas.append, avisar=self.avisos.append, **kwargs)
+
+    def test_pedido_compatible_con_openai_y_respuesta_limpia(self):
+        with ServidorSimulado([respuesta_ok("<think>\n</think>\nCurl con barra")]) as s:
+            self.assertEqual(self.crear(s)([{"role": "user", "content": "x"}]), "Curl con barra")
+        pedido = s.pedidos[0]
+        self.assertEqual(pedido["ruta"], "/v1/chat/completions")
+        self.assertEqual(pedido["auth"], "Bearer clave-de-prueba")
+        c = pedido["cuerpo"]
+        self.assertEqual((c["model"], c["temperature"], c["seed"], c["reasoning_effort"], c["stream"]),
+                         ("qwen/qwen3.8-27b", 0, 42, "none", False))
+
+    def test_gemini_no_manda_semilla(self):
+        with ServidorSimulado([respuesta_ok("Curl con barra")]) as s:
+            self.crear(s, "gemini", "gemini-2.5-flash")([])
+        self.assertNotIn("seed", s.pedidos[0]["cuerpo"])
+        self.assertEqual(s.pedidos[0]["cuerpo"]["reasoning_effort"], "none")
+
+    def test_429_espera_lo_que_pide_retry_after_y_no_gasta_reintentos(self):
+        guion = [(429, {"retry-after": "2"}, '{"error": {"message": "Rate limit reached for tokens per minute"}}'),
+                 (429, {"retry-after": "1.5"}, "{}"), respuesta_ok("Curl con barra")]
+        with ServidorSimulado(guion) as s:
+            self.assertEqual(self.crear(s, reintentos=0)([]), "Curl con barra")
+        self.assertEqual(len(s.pedidos), 3)
+        self.assertEqual(self.esperas, [2.5, 2.0])
+        self.assertTrue(all("[LIMITE 429]" in a for a in self.avisos))
+
+    def test_429_de_gemini_usa_retry_delay_del_cuerpo(self):
+        cuerpo = json.dumps([{"error": {"code": 429, "details": [{"@type": "type.googleapis.com/google.rpc.RetryInfo",
+                                                                    "retryDelay": "7s"}]}}])
+        with ServidorSimulado([(429, {}, cuerpo), respuesta_ok("Curl con barra")]) as s:
+            self.crear(s, "gemini", "gemini-2.5-flash")([])
+        self.assertEqual(self.esperas, [7.5])
+
+    def test_429_con_espera_larga_detiene_el_lote(self):
+        with ServidorSimulado([(429, {"retry-after": "3600"}, '{"error": {"message": "tokens per day"}}')]) as s:
+            with self.assertRaises(t.LoteDetenido) as ctx:
+                self.crear(s, max_espera_429=90)([])
+        self.assertIn("cuota diaria", str(ctx.exception))
+        self.assertEqual(self.esperas, [])
+
+    def test_429_repetidos_sin_fin_detienen_el_lote(self):
+        guion = [(429, {"retry-after": "1"}, "{}")] * 4
+        with ServidorSimulado(guion) as s:
+            with self.assertRaises(t.LoteDetenido):
+                self.crear(s, max_esperas_429=3)([])
+        self.assertEqual(len(self.esperas), 3)
+
+    def test_clave_rechazada_detiene_el_lote_sin_mostrar_la_clave(self):
+        with ServidorSimulado([(401, {}, '{"error": {"message": "Invalid API Key"}}')]) as s:
+            with self.assertRaises(t.LoteDetenido) as ctx:
+                self.crear(s)([])
+        self.assertNotIn("clave-de-prueba", str(ctx.exception))
+        self.assertEqual(len(s.pedidos), 1)
+
+    def test_5xx_se_reintenta_y_400_no(self):
+        with ServidorSimulado([(503, {}, "{}"), respuesta_ok("Curl con barra")]) as s:
+            self.assertEqual(self.crear(s, reintentos=1, espera=5)([]), "Curl con barra")
+        self.assertEqual(self.esperas, [5])
+        with ServidorSimulado([(400, {}, '{"error": {"message": "bad"}}')]) as s:
+            with self.assertRaises(t.ErrorTraduccion) as ctx:
+                self.crear(s, reintentos=2)([])
+        self.assertNotIsInstance(ctx.exception, t.LoteDetenido)
+        self.assertEqual(len(s.pedidos), 1)
+
+    def test_respuesta_sin_choices_es_error_de_la_fila(self):
+        with ServidorSimulado([(200, {}, '{"choices": []}')]) as s:
+            with self.assertRaises(t.ErrorTraduccion):
+                self.crear(s)([])
+
+    def test_pausa_minima_entre_llamadas(self):
+        instantes = iter([0.0, 0.5, 2.0])
+        traductor = t.TraductorApi("groq", "m", "k", url="http://x", pausa=2.0, dormir=(esperas := []).append,
+                                   reloj=lambda: next(instantes),
+                                   abrir=lambda p, timeout: RespuestaCruda(b'{"choices": [{"message": {"content": "a"}}]}'))
+        traductor([])
+        traductor([])
+        self.assertEqual(esperas, [1.5])
+
+    def test_lote_completo_contra_la_api_simulada_guarda_version_con_proveedor(self):
+        g = t.cargar_glosario()
+        cur = CursorFalso([FILA])
+        with ServidorSimulado(respuestas=RESPUESTAS, envoltura="<think></think>") as s:
+            resumen = t.ejecutar_lote(cur, g, self.crear(s), "glosario-1.0/groq:qwen/qwen3.8-27b", 10, False,
+                                      salida=lambda _m: None, confirmar=lambda: None)
+        self.assertEqual((resumen["traducidos"], resumen["confirmados"]), (1, 1))
+        _sql, params = cur.ejecutados[-1]
+        self.assertEqual(params[0], "Elevación frontal con barra")
+        self.assertEqual(json.loads(params[6])["nombre"], "Barbell Front Raise")
+        self.assertEqual(params[7], "glosario-1.0/groq:qwen/qwen3.8-27b")
+
+
+class TraductorQueSeDetiene(TraductorFalso):
+    def __init__(self, respuestas, detener_en):
+        super().__init__(respuestas)
+        self.detener_en = detener_en
+
+    def __call__(self, mensajes):
+        if len(self.pedidos) + 1 == self.detener_en:
+            self.pedidos.append(mensajes)
+            raise t.LoteDetenido("límite de Groq (HTTP 429, pide esperar 3600 s)")
+        return super().__call__(mensajes)
+
+
+class CuotaAgotadaTests(unittest.TestCase):
+    def test_cuota_agotada_detiene_el_lote_y_conserva_lo_confirmado(self):
+        commits, mensajes = [], []
+        cur = CursorFalso([fila(1), fila(2), fila(3)])
+        resumen = t.ejecutar_lote(cur, t.cargar_glosario(), TraductorQueSeDetiene(RESPUESTAS, detener_en=4), "v", 10, False,
+                                  salida=mensajes.append, confirmar=lambda: commits.append(1), max_errores_seguidos=0)
+        self.assertEqual((resumen["traducidos"], resumen["confirmados"], resumen["errores"]), (1, 1, 1))
+        self.assertTrue(resumen["detenido"])
+        self.assertEqual(resumen["motivo"], "cuota o clave")
+        self.assertEqual(sum("UPDATE" in sql for sql, _ in cur.ejecutados), 1)
+        self.assertTrue(mensajes[-1].startswith("[DETENIDO] 2/3 e2"))
+
+
+class ConfiguracionProveedorTests(unittest.TestCase):
+    def args(self, *extra):
+        return t.crear_parser().parse_args(list(extra))
+
+    def test_sin_clave_termina_con_mensaje(self):
+        with self.assertRaises(SystemExit) as ctx:
+            t.crear_traductor(self.args("--proveedor", "groq"), entorno={})
+        self.assertIn("GROQ_API_KEY", str(ctx.exception.code))
+
+    def test_groq_por_defecto(self):
+        traductor, etiqueta = t.crear_traductor(self.args("--proveedor", "groq"), entorno={"GROQ_API_KEY": "k"})
+        self.assertEqual(etiqueta, "groq:qwen/qwen3.8-27b")
+        self.assertEqual((traductor.url, traductor.timeout, traductor.pausa, traductor.esfuerzo),
+                         ("https://api.groq.com/openai/v1/chat/completions", 60, 2.0, "none"))
+
+    def test_modelo_y_esfuerzo_elegidos(self):
+        traductor, etiqueta = t.crear_traductor(self.args("--proveedor", "groq", "--modelo", "openai/gpt-oss-120b"),
+                                                entorno={"GROQ_API_KEY": "k"})
+        self.assertEqual((etiqueta, traductor.esfuerzo), ("groq:openai/gpt-oss-120b", "low"))
+        traductor, _ = t.crear_traductor(self.args("--proveedor", "gemini", "--esfuerzo-razonamiento", "omitir",
+                                                   "--pausa", "0"), entorno={"GEMINI_API_KEY": "k"})
+        self.assertEqual((traductor.esfuerzo, traductor.pausa, traductor.modelo), (None, 0, "gemini-2.5-flash"))
+
+    def test_ollama_conserva_la_etiqueta_historica(self):
+        traductor, etiqueta = t.crear_traductor(self.args(), entorno={"OLLAMA_MODELO_TRADUCCION": "phi3:latest"})
+        self.assertEqual((etiqueta, traductor.timeout, traductor.url),
+                         ("phi3:latest", 300, "http://localhost:11434/api/chat"))
 
 
 if __name__ == "__main__":

@@ -576,7 +576,8 @@ class DiagnosticoOmitidosTests(unittest.TestCase):
     def test_motivo_de_cada_regla(self):
         casos = [("Barbell Curl", "", "nombre", "vacia"), ("a b", "x\ny", "preparacion", "varias lineas"),
                  ("Hack Squat", "hack squat", "nombre", "igual al original"),
-                 ("Curl", "Curl con barra: variante", "nombre", "nombre con punto final o dos puntos"),
+                 ("Curl", "Curl con barra: variante", "nombre", "nombre con dos puntos que el original no tiene"),
+                 ("Curl", "Curl con barra:", "nombre", "nombre con punto final o dos puntos"),
                  ("Raise the bar slowly to the top.", "Sube.", "ejecucion", "demasiado corta (5 vs 32 caracteres)"),
                  ("Barbell Curl", "Curl con barra", "nombre", None)]
         for original, traduccion, campo, esperado in casos:
@@ -629,6 +630,29 @@ class DiagnosticoOmitidosTests(unittest.TestCase):
     def test_flags_de_diagnostico(self):
         a = t.crear_parser().parse_args(["--ids", "x", "y", "--diagnostico", "--reintentar-omitidos"])
         self.assertEqual((a.ids, a.diagnostico, a.reintentar_omitidos), (["x", "y"], True, True))
+
+
+class FalsosRechazosTests(unittest.TestCase):
+    """Casos reales de la primera corrida con Groq (09/12/2026)."""
+
+    def test_texto_que_ya_estaba_en_espanol_se_acepta_igual(self):
+        original = "Posición inicial estándar de estiramiento."
+        self.assertTrue(t.parece_espanol(original))
+        self.assertIsNone(t.motivo_rechazo(original, original, "preparacion"))
+
+    def test_texto_en_ingles_sin_traducir_se_sigue_rechazando(self):
+        for original in ("Standard stretch starting position.", "Grasp the bar with an overhand grip.", "Hack Squat",
+                         "Lower the weight slowly until the arms are extended."):
+            self.assertFalse(t.parece_espanol(original), original)
+            self.assertEqual(t.motivo_rechazo(original, original, "preparacion"), "igual al original")
+
+    def test_dos_puntos_internos_si_el_original_los_tiene(self):
+        original = "Close Grip Push-up:  Incline on bar"
+        self.assertIsNone(t.motivo_rechazo(original, "Flexión de brazos con agarre cerrado: Inclinado en barra", "nombre"))
+        self.assertEqual(t.motivo_rechazo(original, "Flexión de brazos con agarre cerrado:", "nombre"),
+                         "nombre con punto final o dos puntos")
+        self.assertEqual(t.motivo_rechazo("Push-up", "Nombre: Flexión de brazos", "nombre"),
+                         "resto de etiqueta o de la palabra traduccion")
 
 
 if __name__ == "__main__":

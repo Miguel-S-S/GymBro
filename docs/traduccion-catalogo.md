@@ -30,9 +30,13 @@ explicación ("Nota: ...", "Explanation: ..."), notas finales entre paréntesis 
 final. Si después de limpiar quedan dos líneas de traducción, no se elige ninguna.
 
 Una fila se guarda solo si todos sus campos pasan las guardas: salida no vacía, una línea, largo razonable, distinta del
-original (salvo textos de una palabra), sin restos de etiquetas ni de la palabra "traducción", sin pares
-"original -> traducción" y, en el nombre, como máximo 120 caracteres y max(10, 3 × palabras del original) palabras, sin
-punto final ni dos puntos. Si alguno falla, la fila queda sin traducir y se informa como `[OMITIDO]`.
+original (salvo textos de una palabra o que ya estaban en español en el dataset, como "Posición inicial estándar de
+estiramiento."), sin restos de etiquetas ni de la palabra "traducción", sin pares "original -> traducción" y, en el
+nombre, como máximo 120 caracteres y max(10, 3 × palabras del original) palabras, sin punto ni dos puntos al final, y
+sin dos puntos internos salvo que el original los tenga ("Close Grip Push-up: Incline on bar"). Si alguno falla, la
+fila queda sin traducir y se informa como `[OMITIDO]`. Las dos excepciones salieron de los dos falsos rechazos de la
+primera corrida real con Groq (09/12/2026); "ya está en español" se decide con una heurística de palabras funcionales,
+y una salida idéntica a un original en inglés se sigue rechazando.
 
 **Filas omitidas.** La línea `[OMITIDO]` indica el campo y la regla que lo rechazó (por ejemplo `preparacion: varias
 lineas` o `nombre: igual al original`). Con `--diagnostico` se muestran además el original, la respuesta cruda del modelo

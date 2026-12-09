@@ -190,10 +190,28 @@ def limpiar_salida(texto: str, campo: str = None) -> str:
     return t
 
 
+_PALABRAS_ES = {"de", "del", "la", "las", "el", "los", "con", "en", "y", "que", "para", "por", "una", "un", "al", "su",
+                "sus", "se", "hasta", "sobre", "mientras", "hacia", "lentamente"}
+_PALABRAS_EN = {"the", "of", "and", "with", "to", "your", "on", "in", "a", "an", "for", "from", "until", "while",
+                "slowly", "up", "down", "back", "toward", "towards", "position", "hold", "grasp", "lower", "raise"}
+
+
+def parece_espanol(texto: str) -> bool:
+    """Heurística para textos del dataset que ya vienen en español (por ejemplo "Posición inicial estándar de
+    estiramiento."): más palabras funcionales del español que del inglés, o letras propias del español sin ninguna
+    palabra inglesa. Solo se usa para aceptar una salida igual al original; en inglés esa salida se sigue rechazando."""
+    palabras = re.findall(r"[a-záéíóúüñ]+", (texto or "").lower())
+    es = sum(p in _PALABRAS_ES for p in palabras)
+    en = sum(p in _PALABRAS_EN for p in palabras)
+    if en == 0 and re.search(r"[áéíóúñ¿¡]", texto or "", re.IGNORECASE):
+        return True
+    return es > en and es >= 1
+
+
 def motivo_rechazo(original: str, traduccion: str, campo: str):
-    """Guardas: no vacía, una sola línea, longitud razonable, distinta del original (salvo textos de 1 palabra), sin
-    restos de etiquetas o explicaciones y, para el nombre, un tope de largo y de palabras, sin punto ni dos puntos.
-    Devuelve None si la salida es válida o el nombre de la regla que la rechazó (para el diagnóstico)."""
+    """Guardas: no vacía, una sola línea, longitud razonable, distinta del original (salvo textos de 1 palabra o que ya
+    estaban en español), sin restos de etiquetas o explicaciones y, para el nombre, un tope de largo y de palabras, sin
+    punto ni dos puntos al final ni dos puntos internos que el original no tenga. Devuelve None si la salida es válida o el nombre de la regla que la rechazó (para el diagnóstico)."""
     if not traduccion:
         return "vacia"
     if "\n" in traduccion or "\r" in traduccion:
@@ -203,7 +221,8 @@ def motivo_rechazo(original: str, traduccion: str, campo: str):
         return f"demasiado larga ({largo_t} vs {largo_o} caracteres)"
     if largo_t < 0.3 * largo_o:
         return f"demasiado corta ({largo_t} vs {largo_o} caracteres)"
-    if traduccion.strip().lower() == original.strip().lower() and len(original.split()) > 1:
+    if (traduccion.strip().lower() == original.strip().lower() and len(original.split()) > 1
+            and not parece_espanol(original)):
         return "igual al original"
     if re.search(r"->|→|=>| = ", traduccion):   # "original -> traducción": el modelo mostró el par, no la traducción
         return "par original -> traduccion"
@@ -212,8 +231,10 @@ def motivo_rechazo(original: str, traduccion: str, campo: str):
     if campo == "nombre":
         if largo_t > 120:
             return "nombre de mas de 120 caracteres"
-        if traduccion.endswith((".", ":")) or ":" in traduccion:
+        if traduccion.endswith((".", ":")):
             return "nombre con punto final o dos puntos"
+        if ":" in traduccion and ":" not in original:   # "Nombre: X" sería una etiqueta; si el original ya los tiene, no
+            return "nombre con dos puntos que el original no tiene"
         if len(traduccion.split()) > max(10, 3 * len(original.split())):
             return "nombre con demasiadas palabras"
     return None

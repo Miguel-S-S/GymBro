@@ -567,5 +567,69 @@ class ConfiguracionProveedorTests(unittest.TestCase):
                          ("phi3:latest", 300, "http://localhost:11434/api/chat"))
 
 
+class DiagnosticoOmitidosTests(unittest.TestCase):
+    def setUp(self):
+        self.g = t.cargar_glosario()
+        self.respuestas = dict(RESPUESTAS)
+        self.respuestas["Grasp barbell with overhand grip."] = "Sujete la barra.\nLuego, agarre prono."
+
+    def test_motivo_de_cada_regla(self):
+        casos = [("Barbell Curl", "", "nombre", "vacia"), ("a b", "x\ny", "preparacion", "varias lineas"),
+                 ("Hack Squat", "hack squat", "nombre", "igual al original"),
+                 ("Curl", "Curl con barra: variante", "nombre", "nombre con punto final o dos puntos"),
+                 ("Raise the bar slowly to the top.", "Sube.", "ejecucion", "demasiado corta (5 vs 32 caracteres)"),
+                 ("Barbell Curl", "Curl con barra", "nombre", None)]
+        for original, traduccion, campo, esperado in casos:
+            self.assertEqual(t.motivo_rechazo(original, traduccion, campo), esperado, (original, traduccion))
+            self.assertEqual(t.salida_valida(original, traduccion, campo), esperado is None)
+
+    def test_omitido_informa_regla_y_con_diagnostico_la_respuesta_cruda(self):
+        mensajes = []
+        t.ejecutar_lote(CursorFalso([FILA]), self.g, TraductorFalso(self.respuestas), "v", 10, True,
+                        salida=mensajes.append, diagnostico=True)
+        self.assertIn("[OMITIDO] 1/1 e1 (Barbell Front Raise)", mensajes[0])
+        self.assertIn("preparacion: varias lineas", mensajes[0])
+        self.assertTrue(any("respuesta cruda: 'Sujete la barra.\\nLuego, agarre prono.'" in m for m in mensajes))
+
+    def test_sin_diagnostico_solo_la_linea_de_omitido(self):
+        mensajes = []
+        t.ejecutar_lote(CursorFalso([FILA]), self.g, TraductorFalso(self.respuestas), "v", 10, True, salida=mensajes.append)
+        self.assertEqual(len(mensajes), 1)
+
+    def test_registro_de_omitidos_solo_fuera_de_dry_run(self):
+        import os
+        import tempfile
+        with tempfile.TemporaryDirectory() as carpeta:
+            ruta = os.path.join(carpeta, "omitidos.jsonl")
+            t.ejecutar_lote(CursorFalso([FILA]), self.g, TraductorFalso(self.respuestas), "v", 10, True,
+                            salida=lambda _m: None, ruta_omitidos=ruta)
+            self.assertFalse(os.path.exists(ruta))
+            t.ejecutar_lote(CursorFalso([FILA, fila(2)]), self.g, TraductorFalso(self.respuestas), "v", 10, False,
+                            salida=lambda _m: None, ruta_omitidos=ruta)
+            with open(ruta, encoding="utf-8") as f:
+                registro = [json.loads(linea) for linea in f]
+            self.assertEqual([r["id"] for r in registro], ["e1", "e2"])
+            self.assertEqual(registro[0]["rechazos"][0]["motivo"], "varias lineas")
+            self.assertEqual(t.leer_omitidos(ruta), ["e1", "e2"])
+        self.assertEqual(t.leer_omitidos(None), [])
+
+    def test_seleccion_por_ids_o_excluyendo_omitidos(self):
+        cur = CursorFalso([])
+        t.ejecutar_lote(cur, self.g, TraductorFalso({}), "v", 5, True, salida=lambda _m: None, ids=["a", "b"])
+        sql, params = cur.ejecutados[0]
+        self.assertIn("id::text = ANY(%s)", sql)
+        self.assertIn("traduccion_version IS NULL", sql)
+        self.assertEqual(params, (["a", "b"], 5))
+        cur = CursorFalso([])
+        t.ejecutar_lote(cur, self.g, TraductorFalso({}), "v", 5, True, salida=lambda _m: None, excluir=["a"])
+        sql, params = cur.ejecutados[0]
+        self.assertIn("NOT (id::text = ANY(%s))", sql)
+        self.assertEqual(params, (["a"], 5))
+
+    def test_flags_de_diagnostico(self):
+        a = t.crear_parser().parse_args(["--ids", "x", "y", "--diagnostico", "--reintentar-omitidos"])
+        self.assertEqual((a.ids, a.diagnostico, a.reintentar_omitidos), (["x", "y"], True, True))
+
+
 if __name__ == "__main__":
     unittest.main()

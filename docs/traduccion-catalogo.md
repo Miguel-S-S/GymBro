@@ -34,6 +34,13 @@ original (salvo textos de una palabra), sin restos de etiquetas ni de la palabra
 "original -> traducción" y, en el nombre, como máximo 120 caracteres y max(10, 3 × palabras del original) palabras, sin
 punto final ni dos puntos. Si alguno falla, la fila queda sin traducir y se informa como `[OMITIDO]`.
 
+**Filas omitidas.** La línea `[OMITIDO]` indica el campo y la regla que lo rechazó (por ejemplo `preparacion: varias
+lineas` o `nombre: igual al original`). Con `--diagnostico` se muestran además el original, la respuesta cruda del modelo
+y la salida ya limpia, para distinguir un falso rechazo de una alucinación. Fuera de `--dry-run`, cada fila omitida se
+agrega a `omitidos_traduccion.jsonl` (en la carpeta desde donde se ejecuta; no se versiona) y las corridas siguientes
+la saltean, así no gasta cuota de la API en cada corrida. Para volver a intentarlas: `--reintentar-omitidos` (todas) o
+`--ids <id> <id>` (algunas). Una fila omitida sigue con `traduccion_version` en NULL: nunca se guarda a medias.
+
 ## Proveedor del modelo (decisión del 09/12/2026)
 
 ### Por qué se dejó de usar Ollama local para el lote completo
@@ -158,6 +165,9 @@ En una CPU con `phi3:latest`, cada ejercicio tarda unos 40 a 50 segundos y algun
    | `--pausa S` | 0 / 2 (Groq) / 4 (Gemini) | Mínimo de segundos entre llamadas |
    | `--max-espera-429 S` | 90 | Si un 429 pide esperar más, el lote se detiene (cuota diaria) |
    | `--max-errores-seguidos N` | 3 | Detiene el lote tras N filas seguidas con error; 0 = sin tope |
+   | `--diagnostico` | no | En las filas omitidas, muestra original, respuesta cruda y salida limpia |
+   | `--ids ID ...` | — | Procesa solo esos ejercicios (si siguen pendientes) |
+   | `--reintentar-omitidos` | no | Incluye las filas registradas en `omitidos_traduccion.jsonl` |
 
    Códigos de salida: 0 terminó; 2 se detuvo por errores seguidos; 3 se detuvo por cuota agotada o clave rechazada.
    `TRADUCCION_API_URL` permite apuntar a otra URL compatible (las pruebas usan un servidor local simulado).

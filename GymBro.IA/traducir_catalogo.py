@@ -190,26 +190,37 @@ def limpiar_salida(texto: str, campo: str = None) -> str:
     return t
 
 
-def salida_valida(original: str, traduccion: str, campo: str) -> bool:
+def motivo_rechazo(original: str, traduccion: str, campo: str):
     """Guardas: no vacía, una sola línea, longitud razonable, distinta del original (salvo textos de 1 palabra), sin
-    restos de etiquetas o explicaciones y, para el nombre, un tope de largo y de palabras, sin punto ni dos puntos."""
-    if not traduccion or "\n" in traduccion or "\r" in traduccion:
-        return False
+    restos de etiquetas o explicaciones y, para el nombre, un tope de largo y de palabras, sin punto ni dos puntos.
+    Devuelve None si la salida es válida o el nombre de la regla que la rechazó (para el diagnóstico)."""
+    if not traduccion:
+        return "vacia"
+    if "\n" in traduccion or "\r" in traduccion:
+        return "varias lineas"
     largo_o, largo_t = len(original), len(traduccion)
-    if largo_t > 3 * largo_o + 20 or largo_t < 0.3 * largo_o:
-        return False
+    if largo_t > 3 * largo_o + 20:
+        return f"demasiado larga ({largo_t} vs {largo_o} caracteres)"
+    if largo_t < 0.3 * largo_o:
+        return f"demasiado corta ({largo_t} vs {largo_o} caracteres)"
     if traduccion.strip().lower() == original.strip().lower() and len(original.split()) > 1:
-        return False
+        return "igual al original"
     if re.search(r"->|→|=>| = ", traduccion):   # "original -> traducción": el modelo mostró el par, no la traducción
-        return False
+        return "par original -> traduccion"
     if _ETIQUETA.match(traduccion) or re.search(r"\b(?:traducci[oó]n|translation|translated)\b", traduccion, re.IGNORECASE):
-        return False
+        return "resto de etiqueta o de la palabra traduccion"
     if campo == "nombre":
-        if largo_t > 120 or traduccion.endswith((".", ":")) or ":" in traduccion:
-            return False
+        if largo_t > 120:
+            return "nombre de mas de 120 caracteres"
+        if traduccion.endswith((".", ":")) or ":" in traduccion:
+            return "nombre con punto final o dos puntos"
         if len(traduccion.split()) > max(10, 3 * len(original.split())):
-            return False
-    return True
+            return "nombre con demasiadas palabras"
+    return None
+
+
+def salida_valida(original: str, traduccion: str, campo: str) -> bool:
+    return motivo_rechazo(original, traduccion, campo) is None
 
 
 class LoteDetenido(ErrorTraduccion):
@@ -394,29 +405,38 @@ class TraductorApi(_TraductorHttp):
         return _PENSAMIENTO.sub("", contenido).strip()
 
 
-def traducir_campo(texto: str, campo: str, glosario: dict, traductor, contexto: dict = None):
-    """Traduce con el modelo; None si la salida no pasa las guardas (el campo queda sin traducir).
-    Los errores de red o de tiempo (ErrorTraduccion) se propagan: los maneja el lote."""
+def traducir_campo(texto: str, campo: str, glosario: dict, traductor, contexto: dict = None, rechazos: list = None):
+    """Traduce con el modelo; None si la salida no pasa las guardas (el campo queda sin traducir). Si se pasa la lista
+    `rechazos`, se le agrega lo necesario para diagnosticar cada rechazo: campo, original, respuesta cruda, salida limpia
+    y regla que la rechazó. Los errores de red o de tiempo (ErrorTraduccion) se propagan: los maneja el lote."""
     if not texto or not texto.strip():
         return texto
     mensajes = armar_mensajes(texto, campo, terminos_relevantes(texto, glosario), contexto)
-    salida = limpiar_salida(traductor(mensajes), campo)
-    return salida if salida_valida(texto, salida, campo) else None
+    crudo = traductor(mensajes)
+    salida = limpiar_salida(crudo, campo)
+    motivo = motivo_rechazo(texto, salida, campo)
+    if motivo is None:
+        return salida
+    if rechazos is not None:
+        rechazos.append({"campo": campo, "original": texto, "respuesta": crudo, "limpia": salida, "motivo": motivo})
+    return None
 
 
-def traducir_fila(fila: dict, glosario: dict, traductor) -> tuple:
+def traducir_fila(fila: dict, glosario: dict, traductor, rechazos: list = None) -> tuple:
     """Devuelve (valores traducidos, campos que fallaron). Si algo falla, la fila no se guarda (todo o nada).
     El músculo principal se resuelve primero para pasarlo, junto con la preparación y la ejecución, como contexto
     del nombre."""
     nuevos = {}
     mp = traducir_musculo_principal(fila["musculo_principal"], glosario)
-    nuevos["musculo_principal"] = mp if mp is not None else traducir_campo(fila["musculo_principal"], "musculos", glosario, traductor)
+    nuevos["musculo_principal"] = mp if mp is not None else traducir_campo(fila["musculo_principal"], "musculos", glosario,
+                                                                           traductor, rechazos=rechazos)
     for campo in CAMPOS_TEXTO:
         contexto = contexto_nombre(fila, nuevos["musculo_principal"]) if campo == "nombre" else None
-        nuevos[campo] = traducir_campo(fila[campo], campo, glosario, traductor, contexto)
+        nuevos[campo] = traducir_campo(fila[campo], campo, glosario, traductor, contexto, rechazos)
     for campo in CAMPOS_MUSCULOS:
         valor = traducir_lista_musculos(fila[campo], glosario)
-        nuevos[campo] = valor if valor is not None else traducir_campo(fila[campo], "musculos", glosario, traductor)
+        nuevos[campo] = valor if valor is not None else traducir_campo(fila[campo], "musculos", glosario, traductor,
+                                                                       rechazos=rechazos)
     fallidos = [c for c, v in nuevos.items() if v is None]
     return nuevos, fallidos
 
@@ -431,6 +451,36 @@ SQL_PENDIENTES = (
     "SELECT " + ", ".join(COLUMNAS) + " FROM ejercicios "
     "WHERE origen = 'Dataset' AND traduccion_version IS NULL ORDER BY id LIMIT %s"
 )
+# Variantes: solo ciertos ids (--ids) o salteando los ya omitidos por las guardas (registro de omitidos).
+SQL_PENDIENTES_IDS = (
+    "SELECT " + ", ".join(COLUMNAS) + " FROM ejercicios "
+    "WHERE origen = 'Dataset' AND traduccion_version IS NULL AND id::text = ANY(%s) ORDER BY id LIMIT %s"
+)
+SQL_PENDIENTES_EXCLUYENDO = (
+    "SELECT " + ", ".join(COLUMNAS) + " FROM ejercicios "
+    "WHERE origen = 'Dataset' AND traduccion_version IS NULL AND NOT (id::text = ANY(%s)) ORDER BY id LIMIT %s"
+)
+RUTA_OMITIDOS = "omitidos_traduccion.jsonl"
+
+
+def leer_omitidos(ruta: str) -> list:
+    """Ids registrados como omitidos en corridas anteriores (una línea JSON por fila omitida)."""
+    if not ruta or not os.path.exists(ruta):
+        return []
+    ids = []
+    with open(ruta, encoding="utf-8") as f:
+        for linea in f:
+            try:
+                ids.append(str(json.loads(linea)["id"]))
+            except (ValueError, KeyError, TypeError):
+                continue
+    return sorted(set(ids))
+
+
+def registrar_omitido(ruta: str, fila: dict, version: str, rechazos: list):
+    with open(ruta, "a", encoding="utf-8") as f:
+        f.write(json.dumps({"id": str(fila["id"]), "nombre": fila["nombre"], "version": version,
+                            "fecha": time.strftime("%Y-%m-%dT%H:%M:%S"), "rechazos": rechazos}, ensure_ascii=False) + "\n")
 SQL_GUARDAR = (
     "UPDATE ejercicios SET nombre = %s, preparacion = %s, ejecucion = %s, musculo_principal = %s, sinergistas = %s, "
     "estabilizadores = %s, texto_original = %s::jsonb, traduccion_version = %s, fecha_modificacion = now() "
@@ -448,12 +498,22 @@ def conectar():
 
 
 def ejecutar_lote(cur, glosario: dict, traductor, version: str, limite: int, dry_run: bool, salida=print,
-                  confirmar=None, commit_cada: int = 1, max_errores_seguidos: int = 3, reloj=time.monotonic) -> dict:
+                  confirmar=None, commit_cada: int = 1, max_errores_seguidos: int = 3, reloj=time.monotonic,
+                  ids: list = None, excluir: list = None, ruta_omitidos: str = None, diagnostico: bool = False) -> dict:
     """Traduce las filas pendientes. `confirmar` (por ejemplo conn.commit) se llama cada `commit_cada` filas guardadas
     y al final, para que un corte no pierda lo ya traducido. Una fila que falla por red o tiempo (ErrorTraduccion) no
     llega a ejecutar SQL, así que la transacción queda sana: se informa y se sigue; tras `max_errores_seguidos` filas
-    fallidas seguidas (0 = sin tope) el lote se detiene. Con dry_run no se escribe ni se confirma nada."""
-    cur.execute(SQL_PENDIENTES, (limite,))
+    fallidas seguidas (0 = sin tope) el lote se detiene. Con dry_run no se escribe ni se confirma nada.
+
+    Cada fila omitida por las guardas muestra la regla que la rechazó; con `diagnostico`, también la respuesta cruda y
+    la limpia. Si hay `ruta_omitidos` (y no es dry_run), la fila se agrega a ese registro JSONL. `ids` limita el lote a
+    esos ejercicios; `excluir` los saltea (por ejemplo, los ya omitidos, para no gastar cuota en cada corrida)."""
+    if ids:
+        cur.execute(SQL_PENDIENTES_IDS, (list(ids), limite))
+    elif excluir:
+        cur.execute(SQL_PENDIENTES_EXCLUYENDO, (list(excluir), limite))
+    else:
+        cur.execute(SQL_PENDIENTES, (limite,))
     filas = [dict(zip(COLUMNAS, r)) for r in cur.fetchall()]
     resumen = {"pendientes": len(filas), "traducidos": 0, "fallidos": 0, "errores": 0, "confirmados": 0}
     sin_confirmar, errores_seguidos = 0, 0
@@ -468,7 +528,8 @@ def ejecutar_lote(cur, glosario: dict, traductor, version: str, limite: int, dry
     for i, fila in enumerate(filas, 1):
         inicio = reloj()
         try:
-            nuevos, fallidos = traducir_fila(fila, glosario, traductor)
+            rechazos = []
+            nuevos, fallidos = traducir_fila(fila, glosario, traductor, rechazos)
         except LoteDetenido as e:
             resumen["errores"] += 1
             salida(f"[DETENIDO] {i}/{len(filas)} {fila['id']}: {e}")
@@ -487,7 +548,16 @@ def ejecutar_lote(cur, glosario: dict, traductor, version: str, limite: int, dry
         errores_seguidos = 0
         if fallidos:
             resumen["fallidos"] += 1
-            salida(f"[OMITIDO] {i}/{len(filas)} {fila['id']}: no pasó las guardas en {', '.join(fallidos)}")
+            detalle = "; ".join(f"{r['campo']}: {r['motivo']}" for r in rechazos)
+            salida(f"[OMITIDO] {i}/{len(filas)} {fila['id']} ({fila['nombre']}): no pasó las guardas en "
+                   f"{', '.join(fallidos)} [{detalle}]")
+            if diagnostico:
+                for r in rechazos:
+                    salida(f"    campo {r['campo']} | original: {r['original']!r}")
+                    salida(f"    respuesta cruda: {r['respuesta']!r}")
+                    salida(f"    salida limpia:   {r['limpia']!r}")
+            if ruta_omitidos and not dry_run:
+                registrar_omitido(ruta_omitidos, fila, version, rechazos)
             continue
         resumen["traducidos"] += 1
         salida(f"[OK] {i}/{len(filas)} {fila['nombre']} -> {nuevos['nombre']} ({reloj() - inicio:.0f} s)")
@@ -557,6 +627,11 @@ def crear_parser() -> argparse.ArgumentParser:
                    help="si un 429 pide esperar más que esto, el lote se detiene: suele ser la cuota diaria (por defecto 90)")
     p.add_argument("--max-errores-seguidos", type=_entero_positivo(0), default=3,
                    help="detiene el lote tras N filas seguidas con error de red o tiempo; 0 = sin tope (por defecto 3)")
+    p.add_argument("--diagnostico", action="store_true",
+                   help="en cada fila omitida muestra el original, la respuesta cruda del modelo y la salida limpia")
+    p.add_argument("--ids", nargs="+", metavar="ID", help="procesa solo estos ejercicios (si siguen pendientes)")
+    p.add_argument("--reintentar-omitidos", action="store_true",
+                   help=f"vuelve a procesar las filas registradas en {RUTA_OMITIDOS} (por defecto se saltean)")
     return p
 
 
@@ -599,8 +674,12 @@ def main(argv=None):
         version = f"{glosario['version']}/{etiqueta}"[:80]
         print(f"Proveedor {a.proveedor}, version {version}{', sin guardar' if a.dry_run else ''}")
         try:
+            excluir = [] if (a.ids or a.reintentar_omitidos) else leer_omitidos(RUTA_OMITIDOS)
+            if excluir:
+                print(f"Se saltean {len(excluir)} ejercicios ya omitidos (ver {RUTA_OMITIDOS}; --reintentar-omitidos los incluye)")
             resumen = ejecutar_lote(cur, glosario, traductor, version, a.limite, a.dry_run, confirmar=conn.commit,
-                                    commit_cada=a.commit_cada, max_errores_seguidos=a.max_errores_seguidos)
+                                    commit_cada=a.commit_cada, max_errores_seguidos=a.max_errores_seguidos,
+                                    ids=a.ids, excluir=excluir, ruta_omitidos=RUTA_OMITIDOS, diagnostico=a.diagnostico)
         except KeyboardInterrupt:
             conn.rollback()  # solo se pierden las filas aún sin confirmar (ninguna con --commit-cada 1)
             sys.exit("Interrumpido. Lo confirmado queda guardado; volver a ejecutar para retomar lo que falta.")

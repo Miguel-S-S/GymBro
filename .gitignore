@@ -502,3 +502,7 @@ GymBro.Analytics/modelos/
 
 # Etapa 13: variables reales del despliegue con contenedores (la plantilla es docker-compose.full.env.example)
 docker-compose.full.env
+
+# Etapa 9a-3: salidas locales de traducir_catalogo.py
+GymBro.IA/omitidos_traduccion.jsonl
+GymBro.IA/muestra_traduccion.csv

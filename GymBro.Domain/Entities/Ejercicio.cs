@@ -43,6 +43,16 @@ namespace GymBro.Domain.Entities
         public Guid? CreadoPorUsuarioId { get; set; }
         public Usuario? CreadoPor { get; set; }
 
+        /// <summary>
+        /// Etapa 9a-3: JSON (jsonb) con el texto original en inglés de los campos que tradujo el lote
+        /// (GymBro.IA/traducir_catalogo.py): nombre, preparación, ejecución y músculos. Nulo si el ejercicio no se tradujo
+        /// (los del proyecto y los propios del gimnasio ya se escriben en español). Conserva el original sin pérdida.
+        /// </summary>
+        public string? TextoOriginal { get; set; }
+
+        /// <summary>Etapa 9a-3: versión del glosario y modelo con que se tradujo (por ejemplo, "glosario-1.0/qwen2.5:7b").</summary>
+        public string? TraduccionVersion { get; set; }
+
         // Motor IA
         public Vector? Embedding { get; set; }
     }

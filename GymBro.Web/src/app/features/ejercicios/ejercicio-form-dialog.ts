@@ -23,6 +23,7 @@ import {
   tiposElegibles,
 } from '../../core/models/ejercicio.models';
 import { mensajeDeError } from '../../core/util/api-error';
+import { etiquetaZona } from '../../core/util/catalogo-etiquetas';
 
 /** Datos del diálogo: sin id, alta; con id, edición del ejercicio propio. */
 export interface EjercicioFormDatos {
@@ -61,7 +62,7 @@ export interface EjercicioFormDatos {
         <div class="dos">
           <mat-form-field><mat-label>Zona</mat-label>
             <mat-select formControlName="zonaObjetivo">
-              @for (z of zonas(); track z) { <mat-option [value]="z">{{ z }}</mat-option> }
+              @for (z of zonas(); track z) { <mat-option [value]="z">{{ zonaEtiqueta(z) }}</mat-option> }
             </mat-select>
             @if (form.controls.zonaObjetivo.hasError('required')) { <mat-error>Elegí una zona.</mat-error> }
           </mat-form-field>
@@ -122,6 +123,8 @@ export interface EjercicioFormDatos {
   `,
 })
 export class EjercicioFormDialog {
+  /** Etapa 9a-3: zona en español para mostrar (el valor guardado no cambia). */
+  readonly zonaEtiqueta = etiquetaZona;
   private readonly api = inject(EjerciciosApi);
   private readonly equipamiento = inject(EquipamientoApi);
   private readonly acceso = inject(AccesoApi);

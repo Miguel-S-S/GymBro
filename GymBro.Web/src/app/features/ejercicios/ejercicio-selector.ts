@@ -7,6 +7,7 @@ import { MatInputModule } from '@angular/material/input';
 import { catchError, debounceTime, distinctUntilChanged, filter, map, of, switchMap } from 'rxjs';
 import { EjerciciosApi } from '../../core/api/ejercicios.api';
 import { EjercicioResumen } from '../../core/models/ejercicio.models';
+import { etiquetaZona } from '../../core/util/catalogo-etiquetas';
 
 /**
  * Selector de un ejercicio del catálogo con autocompletado.
@@ -24,7 +25,7 @@ import { EjercicioResumen } from '../../core/models/ejercicio.models';
         @for (e of opciones(); track e.id) {
           <mat-option [value]="e">
             <span>{{ e.nombre }}</span>
-            <small class="meta">{{ e.zonaObjetivo }} · {{ e.equipamiento }}@if (e.origen) { · {{ e.origen }} }</small>
+            <small class="meta">{{ zonaEtiqueta(e.zonaObjetivo) }} · {{ e.tipoEquipamiento || e.equipamiento }}@if (e.origen) { · {{ e.origen }} }</small>
           </mat-option>
         }
       </mat-autocomplete>
@@ -37,6 +38,8 @@ import { EjercicioResumen } from '../../core/models/ejercicio.models';
   `,
 })
 export class EjercicioSelector implements ControlValueAccessor {
+  /** Etapa 9a-3: zona en español para mostrar (el valor guardado no cambia). */
+  readonly zonaEtiqueta = etiquetaZona;
   private readonly api = inject(EjerciciosApi);
 
   readonly entrada = new FormControl<string | EjercicioResumen>('', { nonNullable: true });

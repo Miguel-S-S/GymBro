@@ -608,6 +608,10 @@ namespace GymBro.Infrastructure.Migrations
                         .HasColumnType("text")
                         .HasColumnName("sinergistas");
 
+                    b.Property<string>("TextoOriginal")
+                        .HasColumnType("jsonb")
+                        .HasColumnName("texto_original");
+
                     b.Property<Guid?>("TipoEquipamientoId")
                         .HasColumnType("uuid")
                         .HasColumnName("tipo_equipamiento_id");
@@ -617,6 +621,11 @@ namespace GymBro.Infrastructure.Migrations
                         .HasMaxLength(20)
                         .HasColumnType("character varying(20)")
                         .HasColumnName("tipo_medida");
+
+                    b.Property<string>("TraduccionVersion")
+                        .HasMaxLength(80)
+                        .HasColumnType("character varying(80)")
+                        .HasColumnName("traduccion_version");
 
                     b.Property<int>("UsuarioAlta")
                         .HasColumnType("integer")

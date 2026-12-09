@@ -6,6 +6,7 @@ import { MatProgressBarModule } from '@angular/material/progress-bar';
 import { EjerciciosApi } from '../../core/api/ejercicios.api';
 import { ADVERTENCIA_EJERCICIO_PROPIO, EjercicioDetalle } from '../../core/models/ejercicio.models';
 import { mensajeDeError } from '../../core/util/api-error';
+import { etiquetaZona } from '../../core/util/catalogo-etiquetas';
 
 @Component({
   selector: 'app-ejercicio-detalle-dialog',
@@ -18,7 +19,7 @@ import { mensajeDeError } from '../../core/util/api-error';
           <p class="aviso advertencia"><mat-icon>warning_amber</mat-icon><span>{{ advertencia }}</span></p>
         }
         <dl class="datos">
-          <div><dt>Zona objetivo</dt><dd>{{ e.zonaObjetivo || '—' }}</dd></div>
+          <div><dt>Zona objetivo</dt><dd>{{ zonaEtiqueta(e.zonaObjetivo) || '—' }}</dd></div>
           <div><dt>Músculo principal</dt><dd>{{ e.musculoPrincipal || '—' }}</dd></div>
           <div><dt>Equipamiento</dt><dd>{{ e.tipoEquipamiento || e.equipamiento || '—' }}</dd></div>
           <div><dt>Origen</dt><dd>{{ e.origen || '—' }}</dd></div>
@@ -62,6 +63,8 @@ import { mensajeDeError } from '../../core/util/api-error';
   `,
 })
 export class EjercicioDetalleDialog {
+  /** Etapa 9a-3: zona en español para mostrar (el valor guardado no cambia). */
+  readonly zonaEtiqueta = etiquetaZona;
   readonly advertencia = ADVERTENCIA_EJERCICIO_PROPIO;
   readonly ejercicio = signal<EjercicioDetalle | null>(null);
   readonly error = signal<string | null>(null);

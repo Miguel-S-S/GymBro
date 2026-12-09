@@ -1,6 +1,6 @@
 # Estado de implementación de GymBro
 
-> Generado desde el código, las pruebas y la evidencia de la rama **`cierre-pfc`** (Etapa 14). Categorías: **Implementado y verificado** (código y pruebas o ejecución guardada), **Parcial**, **Especificado** (pedido, no implementado), **Pendiente** (implementado, falta una acción externa), **Desviación** (difiere del pedido, con motivo) y **Trabajo futuro**.
+> Generado desde el código, las pruebas y la evidencia de la rama **`cierre-pfc`** (Etapa 14), integrada en `main` el 07/12/2026 y actualizado con las correcciones posteriores. Categorías: **Implementado y verificado** (código y pruebas o ejecución guardada), **Parcial**, **Especificado** (pedido, no implementado), **Pendiente** (implementado, falta una acción externa), **Desviación** (difiere del pedido, con motivo) y **Trabajo futuro**.
 
 ## Implementado y verificado
 
@@ -38,6 +38,7 @@
 | Campos de sinergistas y estabilizadores en el formulario de ejercicio propio; perfil de inicio `GymBro.slnLaunch`; texto de revisión pendiente sin mencionar al entrenador; retiro de `WeatherForecastController` | Cliente y raíz de la solución | `ejercicio-form-dialog.spec.ts` (PR #1) |
 | Etapa 9b-3: aplicar un sustituto como ajuste de la decisión `Editada` (opción 1 del 28/11/2026). El revisor elige "Usar este sustituto" y confirma con "Guardar cambios"; el servidor exige ejercicio visible para el gimnasio del socio, activo, con equipamiento declarado, que no esté ya en la rutina y que no agregue violaciones R-LIM; no se admite en el protocolo de piernas; la auditoría `REVISION_RUTINA` registra el cambio | `RevisionPrescripcionService`, `revisiones-pendientes.ts`, `sustitutos-panel.ts` | `AplicarSustitutoTests`, `revisiones-pendientes.spec.ts`, `sustitutos-panel.spec.ts` |
 | Etapa 7c: armado y edición manual de rutinas por el Personal Trainer asignado, el Dueño y el propio Socio (`POST /api/Socio/{id}/prescripciones/manual`). Queda `Aprobada` por quien la arma, con su traza de revisión, origen `MANUAL` y `ExcluidaEstudio`; editar arma una rutina nueva a partir de otra (la anterior y sus sesiones no cambian). Rechaza valores imposibles, repetidos y ejercicios no disponibles o sin equipamiento; los límites R-LIM advierten y quedan registrados. La revisión muestra rol, tempo y carga sugerida del protocolo (limitación L1 de la 7d) | `RutinaManualService`, `rutina-editor-dialog.ts`, `rutinas-panel.ts`, `mi-rutina.ts` | `RutinaManualTests`, `rutina-editor-dialog.spec.ts` |
+| Etapa 9a-3: traducción persistida del catálogo. Migración `Etapa9a3_TraduccionCatalogo` (`texto_original` jsonb, `traduccion_version`); lote reejecutable `traducir_catalogo.py` (diccionario determinista para músculos y modelo local con glosario para el texto libre, con guardas); zona en español en las pantallas del catálogo. Verificado con pruebas; **no ejecutado** sobre la base del autor (ver Pendiente) | `GymBro.IA/traducir_catalogo.py`, `glosario_catalogo.json`, `catalogo-etiquetas.ts`, `docs/traduccion-catalogo.md` | `test_traducir_catalogo.py`, `MigracionTraduccionCatalogoTests`, `catalogo-etiquetas.spec.ts` |
 
 ## Parcial
 
@@ -51,7 +52,7 @@
 
 | Funcionalidad | Motivo | Referencia |
 |---|---|---|
-| Dueño con varios gimnasios (el rol lo exige; `Usuario` tiene un solo `GimnasioId`) | Pendiente de diseño e implementación | Instrucciones del proyecto, roles |
+| — | Todo lo especificado está implementado o declarado como desviación o trabajo futuro | — |
 
 ## Pendiente (acciones externas)
 
@@ -62,12 +63,13 @@
 | Aplicar en `gymbro_db` las migraciones `Etapa11_AsistenciaYCuotas` y `Etapa10b1_PrediccionAbandono` | Desarrollador |
 | Ejecutar `rol-analitica.sql` con contraseñas reales; configurar `Asistencia:ClaveQr` | Desarrollador |
 | Ejecutar el generador sintético en la base de desarrollo del autor | Desarrollador |
-| Revisión e integración de `cierre-pfc` en `main` | Claude Web y desarrollador |
+| Ejecutar `traducir_catalogo.py` sobre la base (requiere el modelo del PUNTO DE ESPERA 2) y revisar una muestra (`--muestra 30`) | Autor |
 
 ## Desviación
 
 | Desviación | Motivo | Referencia |
 |---|---|---|
+| DV-19: el Dueño gestiona un solo gimnasio | `Usuario` tiene un único `GimnasioId` y el aislamiento multigimnasio se apoya en ese valor (claim `gimnasio_id` y filtros globales). Soportar varios gimnasios exige un gimnasio activo seleccionable o filtros por conjunto, con impacto en autorización y pruebas; el autor decidió el 09/12/2026 mantener un solo gimnasio. Se declara en los Capítulos 2 y 4 y pasa a trabajo futuro | Decisión del autor (09/12/2026); `Consolidacion 5` |
 | DV-14: aplicación de análisis sin SSO con el JWT | Fuera de alcance; usuario y contraseña de configuración | `etapa-12-informe.md` |
 | DV-16: cámara solo con `BarcodeDetector`; código de 60 caracteres incómodo de tipear | Compatibilidad de navegadores; alternativa manual | `etapa-11-informe.md` |
 | La plataforma ve nombre y apellido del socio en asistencia y cuotas | Regla 3 del pedido (todo lo que no sea dato de salud); proyección explícita sin datos de salud | `etapa-11-informe.md` (D-11-1) |
@@ -79,4 +81,6 @@
 - Análisis dentro de cada socio (medidas repetidas o modelos mixtos) en la aplicación de análisis.
 - Analítica con datos reales, tras una revisión legal y ética (consentimiento, Ley 25.326).
 - Flujo de despliegue en Azure (no ejecutado; correspondencia en `docs/despliegue.md`).
+- Dueño con varios gimnasios (DV-19): gimnasio activo seleccionable sobre una relación Dueño–gimnasios.
+- Regenerar los embeddings sobre el catálogo traducido y repetir la evaluación de la 9b-1.
 - Edición de líneas del protocolo de piernas por línea en la pantalla de revisión (la L1 de la 7d se resolvió en la 7c solo para mostrar rol, tempo y carga sugerida).

@@ -75,6 +75,9 @@ namespace GymBro.Infrastructure.Persistence
                 || (_actual.GimnasioId != null && e.GimnasioId == _actual.GimnasioId)
                 || (_actual.SocioId != null && Socios.Any(s => s.Id == _actual.SocioId && s.GimnasioId == e.GimnasioId))));
             modelBuilder.Entity<Ejercicio>().Property(e => e.Embedding).HasColumnType("vector(768)");
+            // Etapa 9a-3: texto original de los campos traducidos por el lote y versión de la traducción.
+            modelBuilder.Entity<Ejercicio>().Property(e => e.TextoOriginal).HasColumnType("jsonb");
+            modelBuilder.Entity<Ejercicio>().Property(e => e.TraduccionVersion).HasMaxLength(80);
 
             modelBuilder.Entity<SesionEntrenamiento>().HasQueryFilter(se => se.FechaBaja == null && (
                 _actual.EsProcesoDeSistema

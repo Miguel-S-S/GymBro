@@ -29,6 +29,7 @@ import { mensajeDeError } from '../../core/util/api-error';
 import { EjercicioDetalleDialog } from './ejercicio-detalle-dialog';
 import { EjercicioFormDatos, EjercicioFormDialog } from './ejercicio-form-dialog';
 import { paginadorEnEspaniol } from './paginador-es';
+import { etiquetaZona } from '../../core/util/catalogo-etiquetas';
 
 @Component({
   selector: 'app-ejercicios-catalogo',
@@ -76,7 +77,7 @@ import { paginadorEnEspaniol } from './paginador-es';
               <mat-select [formControl]="zona">
                 <mat-option [value]="null">Todas</mat-option>
                 @for (z of zonas(); track z) {
-                  <mat-option [value]="z">{{ z }}</mat-option>
+                  <mat-option [value]="z">{{ zonaEtiqueta(z) }}</mat-option>
                 }
               </mat-select>
             </mat-form-field>
@@ -116,7 +117,7 @@ import { paginadorEnEspaniol } from './paginador-es';
                 </ng-container>
                 <ng-container matColumnDef="zona">
                   <th mat-header-cell *matHeaderCellDef>Zona</th>
-                  <td mat-cell *matCellDef="let e">{{ e.zonaObjetivo }}</td>
+                  <td mat-cell *matCellDef="let e">{{ zonaEtiqueta(e.zonaObjetivo) }}</td>
                 </ng-container>
                 <ng-container matColumnDef="musculo">
                   <th mat-header-cell *matHeaderCellDef>Músculo principal</th>
@@ -124,7 +125,7 @@ import { paginadorEnEspaniol } from './paginador-es';
                 </ng-container>
                 <ng-container matColumnDef="equipamiento">
                   <th mat-header-cell *matHeaderCellDef>Equipamiento</th>
-                  <td mat-cell *matCellDef="let e">{{ e.equipamiento }}</td>
+                  <td mat-cell *matCellDef="let e">{{ e.tipoEquipamiento || e.equipamiento }}</td>
                 </ng-container>
                 <ng-container matColumnDef="dificultad">
                   <th mat-header-cell *matHeaderCellDef class="numero">Dificultad</th>
@@ -199,7 +200,7 @@ import { paginadorEnEspaniol } from './paginador-es';
                   <a mat-list-item (click)="verDetalle(e.id)">
                     <span matListItemAvatar class="rango">{{ i + 1 }}</span>
                     <span matListItemTitle>{{ e.nombre }}</span>
-                    <span matListItemLine>{{ e.zonaObjetivo }} · {{ e.musculoPrincipal }} · {{ e.equipamiento }}</span>
+                    <span matListItemLine>{{ zonaEtiqueta(e.zonaObjetivo) }} · {{ e.musculoPrincipal }} · {{ e.equipamiento }}</span>
                   </a>
                 }
               </mat-nav-list>
@@ -233,6 +234,8 @@ import { paginadorEnEspaniol } from './paginador-es';
   `,
 })
 export class EjerciciosCatalogo {
+  /** Etapa 9a-3: zona en español para mostrar (el valor guardado no cambia). */
+  readonly zonaEtiqueta = etiquetaZona;
   private readonly api = inject(EjerciciosApi);
   private readonly dialog = inject(MatDialog);
   private readonly destroyRef = inject(DestroyRef);

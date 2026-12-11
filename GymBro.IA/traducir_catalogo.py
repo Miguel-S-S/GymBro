@@ -211,7 +211,7 @@ def parece_espanol(texto: str) -> bool:
 def motivo_rechazo(original: str, traduccion: str, campo: str):
     """Guardas: no vacía, una sola línea, longitud razonable, distinta del original (salvo textos de 1 palabra o que ya
     estaban en español), sin restos de etiquetas o explicaciones y, para el nombre, un tope de largo y de palabras, sin
-    punto ni dos puntos al final ni dos puntos internos que el original no tenga. Devuelve None si la salida es válida o el nombre de la regla que la rechazó (para el diagnóstico)."""
+    punto ni dos puntos al final ni dos puntos internos que el original no tenga. Al final aplica las guardas de la revisión por muestreo (motivo_rechazo_semantico). Devuelve None si la salida es válida o el nombre de la regla que la rechazó (para el diagnóstico)."""
     if not traduccion:
         return "vacia"
     if "\n" in traduccion or "\r" in traduccion:
@@ -237,11 +237,90 @@ def motivo_rechazo(original: str, traduccion: str, campo: str):
             return "nombre con dos puntos que el original no tiene"
         if len(traduccion.split()) > max(10, 3 * len(original.split())):
             return "nombre con demasiadas palabras"
-    return None
+    return motivo_rechazo_semantico(original, traduccion, campo)
 
 
 def salida_valida(original: str, traduccion: str, campo: str) -> bool:
     return motivo_rechazo(original, traduccion, campo) is None
+
+
+# --- Correcciones y guardas surgidas de la revisión por muestreo (30 filas, 10/12/2026) ---
+# Las correcciones son reemplazos deterministas cuyo resultado correcto no es ambiguo; con temperatura 0 el modelo repite
+# el mismo error en cada corrida, así que rechazar la fila la dejaría sin traducir para siempre. Lo ambiguo se rechaza.
+
+# Sustantivos femeninos frecuentes en el catálogo: "del polea" -> "de la polea", "al barra" -> "a la barra".
+_FEMENINOS = ("polea|máquina|barra|mancuerna|pesa|banca|pelota|cuerda|soga|plataforma|almohadilla|colchoneta|rueda|"
+              "tobillera|agarradera|manija|empuñadura|rodilla|cadera|pierna|espalda|cabeza|mano|muñeca")
+_DEL_FEMENINO = re.compile(r"\b([Dd])el\s+(" + _FEMENINOS + r")\b")
+_AL_FEMENINO = re.compile(r"\b([Aa])l\s+(" + _FEMENINOS + r")\b")
+_EL_FEMENINO = re.compile(r"\b([Ee])l\s+(" + _FEMENINOS + r")\b")
+# "Squat down" traducido como "Baje la sentadilla" o "Flexione la sentadilla": la sentadilla no es un objeto que se baja.
+_SENTADILLA_OBJETO = re.compile(r"\b(?:[Bb]aje|[Ff]lexione|[Dd]oble)\s+la\s+sentadilla\b")
+# Marca "New!" del dataset que el modelo copia al nombre ("Dominada a un brazo New").
+_MARCA_NUEVO = re.compile(r"\s*\bNew\b!?", re.IGNORECASE)
+
+
+def _mayuscula_inicial(texto: str) -> str:
+    return texto[:1].upper() + texto[1:] if texto else texto
+
+
+def corregir_patrones(texto: str, campo: str, original: str = "") -> str:
+    """Correcciones deterministas sobre la salida ya limpia. En el nombre: quita la marca "New!" del dataset, quita el
+    prefijo repetido ("Sentadilla: Sentadilla frontal" -> "Sentadilla frontal") y pone mayúscula inicial. En el texto
+    libre: "Baje la sentadilla" -> "Baje en sentadilla" y la concordancia del artículo con sustantivos femeninos
+    ("del polea" -> "de la polea")."""
+    if not texto:
+        return texto
+    t = texto
+    if campo == "nombre":
+        if re.search(r"\bnew!", original or "", re.IGNORECASE):   # solo la marca "New!", no "New York"
+            t = _MARCA_NUEVO.sub("", t).strip()
+        if ":" in t:
+            prefijo, resto = (p.strip() for p in t.split(":", 1))
+            if prefijo and resto.lower().startswith(prefijo.lower()):
+                t = resto
+        return _mayuscula_inicial(" ".join(t.split()))
+    if campo in ("preparacion", "ejecucion"):
+        t = _SENTADILLA_OBJETO.sub(lambda m: ("B" if m.group(0)[0].isupper() else "b") + "aje en sentadilla", t)
+        t = _DEL_FEMENINO.sub(lambda m: f"{m.group(1)}e la {m.group(2)}", t)
+        t = _AL_FEMENINO.sub(lambda m: f"{m.group(1)} la {m.group(2)}", t)
+        t = _EL_FEMENINO.sub(lambda m: f"{'L' if m.group(1) == 'E' else 'l'}a {m.group(2)}", t)
+    return t
+
+
+# Palabras en inglés del equipamiento que no deberían quedar en la preparación o la ejecución traducidas.
+_INGLES_RESIDUAL = re.compile(r"\b(?:stirrups?|levers?|sled|pulleys?|dumbbells?|barbells?|roller|attachment|handles?|"
+                              r"squat|lunge)\b", re.IGNORECASE)
+# Dos sustantivos de equipamiento seguidos sin preposición ("almohadilla del rodillo máquina").
+_SUSTANTIVOS_PEGADOS = re.compile(r"\b(?:rodillo|almohadilla|polea|barra|mancuerna|estribo)s?\s+(?:máquina|polea|barra|"
+                                  r"mancuerna|estribo)s?\b", re.IGNORECASE)
+_PIERNA = re.compile(r"\bpiernas?\b", re.IGNORECASE)
+_PIERNA_EN = re.compile(r"\b(?:legs?|thighs?|knees?|lunge|squat|step|hips?|foot|feet|calf|calves)\b", re.IGNORECASE)
+
+
+def _palabras_repetidas(texto: str) -> set:
+    palabras = [p for p in re.findall(r"[a-záéíóúüñ]+", (texto or "").lower()) if len(p) >= 4]
+    return {p for p in palabras if palabras.count(p) > 1}
+
+
+def motivo_rechazo_semantico(original: str, traduccion: str, campo: str):
+    """Guardas de la revisión por muestreo, para errores que no tienen una corrección única: palabra repetida en el
+    nombre que el original no repite ("Aperturas: sentado aperturas"), términos de equipamiento sin traducir ("pie de
+    stirrup"), dos sustantivos pegados ("rodillo máquina") y la pierna en un ejercicio cuyo original no la menciona
+    (phi3 tradujo "Raise stirrup forward" como "Elevar la pierna..."). None si la salida pasa."""
+    if campo == "nombre":
+        if _palabras_repetidas(traduccion) and not _palabras_repetidas(original):
+            return "nombre con palabra repetida"
+        return None
+    if campo not in ("preparacion", "ejecucion") or parece_espanol(original):
+        return None
+    if _INGLES_RESIDUAL.search(traduccion):
+        return "termino de equipamiento en ingles sin traducir"
+    if _SUSTANTIVOS_PEGADOS.search(traduccion):
+        return "sustantivos de equipamiento pegados sin preposicion"
+    if _PIERNA.search(traduccion) and not _PIERNA_EN.search(original):
+        return "menciona la pierna y el original no"
+    return None
 
 
 class LoteDetenido(ErrorTraduccion):
@@ -434,7 +513,7 @@ def traducir_campo(texto: str, campo: str, glosario: dict, traductor, contexto: 
         return texto
     mensajes = armar_mensajes(texto, campo, terminos_relevantes(texto, glosario), contexto)
     crudo = traductor(mensajes)
-    salida = limpiar_salida(crudo, campo)
+    salida = corregir_patrones(limpiar_salida(crudo, campo), campo, texto)
     motivo = motivo_rechazo(texto, salida, campo)
     if motivo is None:
         return salida

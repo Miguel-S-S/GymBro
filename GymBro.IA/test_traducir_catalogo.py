@@ -655,5 +655,80 @@ class FalsosRechazosTests(unittest.TestCase):
                          "resto de etiqueta o de la palabra traduccion")
 
 
+class RevisionMuestraTests(unittest.TestCase):
+    """Errores reales de la revisión por muestreo de 30 filas (10/12/2026)."""
+
+    def test_nombre_sin_marca_new_y_con_mayuscula_inicial(self):
+        self.assertEqual(t.corregir_patrones("Dominada a un brazo New", "nombre", "One Arm Pull-up New!"),
+                         "Dominada a un brazo")
+        self.assertEqual(t.corregir_patrones("Dominada a un brazo New!", "nombre", "One Arm Pull-up New!"),
+                         "Dominada a un brazo")
+        self.assertEqual(t.corregir_patrones("curl martillo", "nombre", "Hammer Curl"), "Curl martillo")
+        self.assertEqual(t.corregir_patrones("dominada supina", "nombre", "Chin-up"), "Dominada supina")
+
+    def test_new_solo_se_quita_si_el_original_lo_tiene(self):
+        self.assertEqual(t.corregir_patrones("Press New York", "nombre", "New York Press"), "Press New York")
+        self.assertEqual(t.corregir_patrones("Remo Newton", "nombre", "Newton Row"), "Remo Newton")
+        self.assertEqual(t.corregir_patrones("Curl New", "nombre", "Barbell Curl"), "Curl New")
+
+    def test_prefijo_repetido_en_el_nombre(self):
+        self.assertEqual(t.corregir_patrones("Sentadilla: Sentadilla frontal", "nombre", "Squat:  Front Squat"),
+                         "Sentadilla frontal")
+        self.assertEqual(t.corregir_patrones("Discos: Pike", "nombre", "Discs:  Pike"), "Discos: Pike")
+
+    def test_sentadilla_no_es_un_objeto(self):
+        self.assertEqual(t.corregir_patrones("Baje la sentadilla flexionando las caderas.", "ejecucion"),
+                         "Baje en sentadilla flexionando las caderas.")
+        self.assertEqual(t.corregir_patrones("Flexione la sentadilla doblando la rodilla.", "ejecucion"),
+                         "Baje en sentadilla doblando la rodilla.")
+        self.assertEqual(t.corregir_patrones("Realice la sentadilla.", "ejecucion"), "Realice la sentadilla.")
+
+    def test_concordancia_con_sustantivos_femeninos(self):
+        self.assertEqual(t.corregir_patrones("Tire del polea hacia atrás.", "ejecucion"), "Tire de la polea hacia atrás.")
+        self.assertEqual(t.corregir_patrones("Acérquese al barra. El máquina sube.", "ejecucion"),
+                         "Acérquese a la barra. La máquina sube.")
+        self.assertEqual(t.corregir_patrones("Tire del cable.", "ejecucion"), "Tire del cable.")
+        self.assertEqual(t.corregir_patrones("curl martillo", "musculos"), "curl martillo")
+
+    def test_nombre_con_palabra_repetida_que_el_original_no_repite(self):
+        self.assertEqual(t.motivo_rechazo("Flies:  Seated Fly", "Aperturas: sentado aperturas", "nombre"),
+                         "nombre con palabra repetida")
+        self.assertIsNone(t.motivo_rechazo("Squat:  Front Squat", "Sentadilla: sentadilla frontal", "nombre"))
+        self.assertIsNone(t.motivo_rechazo("Flies:  Seated Fly", "Aperturas sentado", "nombre"))
+
+    def test_rechaza_la_pierna_si_el_original_no_la_menciona(self):
+        original = "Raise stirrup forward and upward until upper arm is well above horizontal. Lower and repeat."
+        self.assertEqual(t.motivo_rechazo(original, "Eleve la pierna hacia delante y hacia arriba hasta que el brazo "
+                                                    "quede por encima de la horizontal. Baje y repita.", "ejecucion"),
+                         "menciona la pierna y el original no")
+        self.assertIsNone(t.motivo_rechazo(original, "Eleve el estribo hacia adelante y hacia arriba hasta que el brazo "
+                                                     "quede bien por encima de la horizontal. Baje y repita.", "ejecucion"))
+        self.assertIsNone(t.motivo_rechazo("Lunge forward with first leg.", "Dé una zancada con la primera pierna.",
+                                           "ejecucion"))
+
+    def test_rechaza_equipamiento_sin_traducir_y_sustantivos_pegados(self):
+        self.assertEqual(t.motivo_rechazo("Raise stirrup forward and upward. Lower and repeat.",
+                                          "Elevar el pie de stirrup hacia delante. Bajar y repetir.", "ejecucion"),
+                         "termino de equipamiento en ingles sin traducir")
+        self.assertEqual(t.motivo_rechazo("Reposition roller pad lever and continue with opposite leg.",
+                                          "Reposicione la almohadilla del rodillo máquina y continúe con la pierna contraria.",
+                                          "ejecucion"),
+                         "sustantivos de equipamiento pegados sin preposicion")
+        self.assertIsNone(t.motivo_rechazo("Reposition roller pad lever and continue with opposite leg.",
+                                           "Reubique el brazo de la máquina con la almohadilla de rodillo y continúe "
+                                           "con la pierna contraria.", "ejecucion"))
+
+    def test_el_lote_aplica_correcciones_antes_de_las_guardas(self):
+        glosario = {"musculo_principal": {}, "musculos": {}, "terminos": {}}
+        traductor = TraductorFalso({"Squat down until thighs are parallel to floor.":
+                                    "Baje la sentadilla hasta que los muslos queden paralelos al suelo."})
+        self.assertEqual(t.traducir_campo("Squat down until thighs are parallel to floor.", "ejecucion", glosario, traductor),
+                         "Baje en sentadilla hasta que los muslos queden paralelos al suelo.")
+        rechazos = []
+        traductor = TraductorFalso({"Flies:  Seated Fly": "Aperturas: sentado aperturas"})
+        self.assertIsNone(t.traducir_campo("Flies:  Seated Fly", "nombre", glosario, traductor, rechazos=rechazos))
+        self.assertEqual(rechazos[0]["motivo"], "nombre con palabra repetida")
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -159,18 +159,20 @@ ROLLBACK;   -- Revisar la verificación. Si las 16 filas están bien, cambiar po
 
 -- ---------------------------------------------------------------------------------------------------------------------
 -- Bloque B (comentado). Corrección manual de las 2 filas de phi3 de la muestra, EN LUGAR de retraducirlas.
--- CAMBIA traduccion_version a 'glosario-1.0/revision-manual': ya no fueron traducidas por phi3 y el conteo por
--- traduccion_version del informe tiene que reflejarlo (phi3 pasaría de 14 a 12 filas).
+-- CAMBIA traduccion_version a 'glosario-1.0/manual': ya no fueron traducidas por phi3 y el conteo por
+-- traduccion_version del informe tiene que reflejarlo (phi3 pasaría de 14 a 12 filas). Se usa la misma versión
+-- 'glosario-1.0/manual' que ya tiene la fila traducida a mano (ver 2026-12-15_mountain_climber.sql).
+-- El filtro LIKE '%phi3%' cubre tanto 'glosario-1.0/phi3:latest' (lo que muestra el CSV) como 'glosario-1.0/ollama:phi3:latest'.
 -- ---------------------------------------------------------------------------------------------------------------------
 -- BEGIN;
--- UPDATE ejercicios SET fecha_modificacion = now(), traduccion_version = 'glosario-1.0/revision-manual',
+-- UPDATE ejercicios SET fecha_modificacion = now(), traduccion_version = 'glosario-1.0/manual',
 --        nombre = 'Elevación frontal: un brazo',
 --        ejecucion = 'Eleve el estribo hacia adelante y hacia arriba hasta que el brazo quede bien por encima de la horizontal. Baje y repita. Repita con el brazo opuesto.'
---  WHERE id = '00a77c8c-b607-44c1-b78e-d518a3616d94' AND traduccion_version = 'glosario-1.0/phi3:latest';
--- UPDATE ejercicios SET fecha_modificacion = now(), traduccion_version = 'glosario-1.0/revision-manual',
+--  WHERE id = '00a77c8c-b607-44c1-b78e-d518a3616d94' AND traduccion_version LIKE 'glosario-1.0/%phi3%';
+-- UPDATE ejercicios SET fecha_modificacion = now(), traduccion_version = 'glosario-1.0/manual',
 --        nombre = 'Elevación de piernas sentado',
 --        ejecucion = 'Eleve las piernas flexionando las caderas y las rodillas mientras lleva el torso ligeramente hacia adelante para mantener el equilibrio. Vuelva extendiendo las caderas y las rodillas e inclinando el torso hacia atrás para compensar. Repita.'
---  WHERE id = '02793fbf-a459-4f25-8310-ced3fd672246' AND traduccion_version = 'glosario-1.0/phi3:latest';
+--  WHERE id = '02793fbf-a459-4f25-8310-ced3fd672246' AND traduccion_version LIKE 'glosario-1.0/%phi3%';
 -- COMMIT;
 -- Nota: phi3 también tradujo la preparación y las listas de músculos de estas filas; el bloque B no las revisa.
 
@@ -189,7 +191,7 @@ ROLLBACK;   -- Revisar la verificación. Si las 16 filas están bien, cambiar po
 --        musculo_principal = texto_original->>'musculo_principal',
 --        sinergistas       = texto_original->>'sinergistas',
 --        estabilizadores   = texto_original->>'estabilizadores'
---  WHERE origen = 'Dataset' AND traduccion_version = 'glosario-1.0/phi3:latest' AND texto_original IS NOT NULL;
+--  WHERE origen = 'Dataset' AND traduccion_version LIKE 'glosario-1.0/%phi3%' AND texto_original IS NOT NULL;
 -- -- Debe informar UPDATE 14. Luego: python traducir_catalogo.py --proveedor groq --modelo <el mismo de la mayoría>
 -- COMMIT;
 

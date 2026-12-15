@@ -162,6 +162,8 @@ En una CPU con `phi3:latest`, cada ejercicio tarda unos 40 a 50 segundos y algun
    | `--dry-run` | no | Traduce y muestra, sin guardar ni confirmar nada (con una API, igual consume cuota) |
    | `--limite N` | 1000 | Cantidad máxima de ejercicios pendientes a procesar |
    | `--muestra N` | — | Exporta la muestra para revisión y termina (no llama al modelo) |
+   | `--estratificar` | no | Con `--muestra`, toma filas de cada `traduccion_version` (mínimo por versión y el resto proporcional) |
+   | `--minimo-estrato N` | 3 | Con `--estratificar`, filas mínimas por versión (o todas si tiene menos) |
    | `--commit-cada N` | 1 | Confirma en la base cada N filas guardadas |
    | `--reintentos N` | 2 | Reintentos por llamada ante tiempo agotado o error de red/HTTP 5xx |
    | `--espera S` | 5 | Segundos antes del primer reintento (crece en cada intento) |
@@ -177,6 +179,13 @@ En una CPU con `phi3:latest`, cada ejercicio tarda unos 40 a 50 segundos y algun
    `TRADUCCION_API_URL` permite apuntar a otra URL compatible (las pruebas usan un servidor local simulado).
 3. **Revisión por muestreo:** `python traducir_catalogo.py --muestra 30` genera `muestra_traduccion.csv` con el original
    y la traducción de 30 ejercicios elegidos al azar con semilla fija. Una persona marca cada fila como correcta o no.
+
+   Como el catálogo terminó traducido con varias versiones (dos modelos de Groq, Gemini, phi3 y una fila manual), la
+   muestra para el informe se toma con `--muestra 30 --estratificar`: cada versión aporta un mínimo de 3 filas (o todas
+   si tiene menos) y el resto de la cuota se reparte en proporción al tamaño de cada versión, por mayor resto. Con el
+   conteo del 15/12/2026 (255, 243, 166, 14 y 1 filas) salen 10, 9, 7, 3 y 1. El script imprime cuántas filas de cada
+   versión salieron en la muestra y cuántas tiene cada una en el catálogo; el porcentaje correcto conviene informarlo
+   por versión, aclarando que las versiones chicas están sobrerrepresentadas respecto de su peso en el catálogo.
    El informe debe describir el resultado como "traducción automática revisada por muestreo", con el tamaño de la muestra
    y el porcentaje correcto que se obtenga.
 

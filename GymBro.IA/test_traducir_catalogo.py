@@ -655,5 +655,81 @@ class FalsosRechazosTests(unittest.TestCase):
                          "resto de etiqueta o de la palabra traduccion")
 
 
+CATALOGO_POR_VERSION = {   # conteo real del 15/12/2026 (679 filas Dataset)
+    "glosario-1.0/groq:openai/gpt-oss-120b": 255,
+    "glosario-1.0/groq:qwen/qwen3.8-27b": 243,
+    "glosario-1.0/gemini:gemini-3.5-flash-lite": 166,
+    "glosario-1.0/ollama:phi3:latest": 14,
+    "glosario-1.0/manual": 1,
+}
+
+
+def filas_de_catalogo(tamanios=CATALOGO_POR_VERSION):
+    filas, n = [], 0
+    for version, cantidad in tamanios.items():
+        for _ in range(cantidad):
+            n += 1
+            original = json.dumps({"nombre": f"Exercise {n}", "ejecucion": "Do it."})
+            filas.append((f"e{n:04d}", f"Ejercicio {n}", "Prep.", "Hágalo.", original, version))
+    return filas
+
+
+class MuestraEstratificadaTests(unittest.TestCase):
+    def test_reparto_con_el_catalogo_real_incluye_todas_las_versiones(self):
+        cuotas = t.asignar_estratos(CATALOGO_POR_VERSION, 30, 3)
+        self.assertEqual(sum(cuotas.values()), 30)
+        self.assertEqual(cuotas["glosario-1.0/manual"], 1)          # tiene una sola fila: entra entera
+        self.assertEqual(cuotas["glosario-1.0/ollama:phi3:latest"], 3)
+        self.assertEqual(cuotas["glosario-1.0/groq:openai/gpt-oss-120b"], 10)
+        self.assertEqual(cuotas["glosario-1.0/groq:qwen/qwen3.8-27b"], 9)
+        self.assertEqual(cuotas["glosario-1.0/gemini:gemini-3.5-flash-lite"], 7)
+
+    def test_el_resto_respeta_la_proporcion_y_nunca_supera_el_estrato(self):
+        cuotas = t.asignar_estratos({"a": 100, "b": 50, "c": 2}, 20, 2)
+        self.assertEqual(cuotas, {"a": 11, "b": 7, "c": 2})
+        self.assertEqual(t.asignar_estratos({"a": 4, "b": 1}, 30, 3), {"a": 4, "b": 1})
+
+    def test_si_los_minimos_superan_la_cuota_se_respetan_los_minimos(self):
+        self.assertEqual(t.asignar_estratos({"a": 10, "b": 10, "c": 10}, 5, 3), {"a": 3, "b": 3, "c": 3})
+
+    def test_muestra_estratificada_reproducible_ordenada_y_sin_repetidos(self):
+        filas = filas_de_catalogo()
+        m1 = t.elegir_muestra(filas, 30, estratificar=True)
+        m2 = t.elegir_muestra(filas, 30, estratificar=True)
+        self.assertEqual(m1, m2)
+        self.assertEqual(len({f[0] for f in m1}), 30)
+        self.assertEqual([f[0] for f in m1], sorted(f[0] for f in m1))
+        self.assertEqual({f[-1] for f in m1}, set(CATALOGO_POR_VERSION))
+
+    def test_sin_estratificar_se_mantiene_la_muestra_aleatoria_simple(self):
+        import random
+        filas = filas_de_catalogo()
+        self.assertEqual(t.elegir_muestra(filas, 30), random.Random(2026).sample(filas, 30))
+
+    def test_exportar_muestra_escribe_el_csv_y_reporta_por_version(self):
+        import csv
+        import os
+        import tempfile
+        with tempfile.TemporaryDirectory() as carpeta:
+            ruta = os.path.join(carpeta, "muestra.csv")
+            reporte = t.exportar_muestra(CursorFalso(filas_de_catalogo()), 30, ruta, estratificar=True)
+            with open(ruta, encoding="utf-8") as f:
+                filas_csv = list(csv.DictReader(f))
+        self.assertEqual(len(filas_csv), 30)
+        self.assertEqual(reporte["glosario-1.0/manual"], {"catalogo": 1, "muestra": 1})
+        self.assertEqual(reporte["glosario-1.0/ollama:phi3:latest"], {"catalogo": 14, "muestra": 3})
+        for version, r in reporte.items():
+            self.assertEqual(sum(1 for f in filas_csv if f["version"] == version), r["muestra"])
+        texto = t.formatear_reporte_muestra(reporte, "muestra.csv")
+        self.assertIn("Muestra de 30 ejercicios en muestra.csv", texto)
+        self.assertIn("glosario-1.0/manual | 1 | 1", texto)
+
+    def test_opciones_de_linea_de_comandos(self):
+        a = t.crear_parser().parse_args(["--muestra", "30"])
+        self.assertEqual((a.estratificar, a.minimo_estrato), (False, 3))
+        a = t.crear_parser().parse_args(["--muestra", "30", "--estratificar", "--minimo-estrato", "5"])
+        self.assertEqual((a.estratificar, a.minimo_estrato), (True, 5))
+
+
 if __name__ == "__main__":
     unittest.main()

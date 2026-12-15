@@ -136,6 +136,34 @@ En una CPU con `phi3:latest`, cada ejercicio tarda unos 40 a 50 segundos y algun
   termina con código 2. Ante un error de base de datos u otro inesperado, se hace `rollback` de lo no confirmado y se
   muestra el error.
 
+## Revisión por muestreo y correcciones (10/12/2026)
+
+En la muestra de 30 filas (`--muestra 30`), 16 necesitaron corrección y 14 quedaron como estaban. Las correcciones manuales
+están en `GymBro.IA/correcciones/2026-12-10_revision_muestra_30.sql` (cada `UPDATE` dice qué fila cambia y por qué; no
+modifica `texto_original` ni `traduccion_version`). Las 2 filas de `phi3:latest` de la muestra tenían errores de sentido
+(la ejecución de "Front Raise: One Arm" habla de la pierna y deja "stirrup" sin traducir); se retraducen junto con las
+otras filas de phi3 (bloque C del mismo archivo, que primero restaura el texto original).
+
+Patrones que el script ahora trata, para que no se repitan en lo que falta traducir:
+
+| Patrón visto en la muestra | Tratamiento |
+|---|---|
+| Nombre con minúscula inicial ("curl martillo") | Corrección: mayúscula inicial |
+| Marca "New!" del dataset copiada al nombre ("Dominada a un brazo New") | Corrección: se quita, solo si el original tiene "New!" |
+| Prefijo repetido ("Sentadilla: Sentadilla frontal") | Corrección: queda "Sentadilla frontal" |
+| "Baje la sentadilla", "Flexione la sentadilla" ("Squat down") | Corrección: "Baje en sentadilla" |
+| Artículo masculino con sustantivo femenino ("Tire del polea") | Corrección: "de la polea", "a la", "la" |
+| Palabra repetida en el nombre que el original no repite ("Aperturas: sentado aperturas") | Rechazo |
+| Equipamiento en inglés en la preparación o la ejecución ("pie de stirrup") | Rechazo |
+| Dos sustantivos de equipamiento pegados ("almohadilla del rodillo máquina") | Rechazo |
+| La traducción menciona la pierna y el original no (phi3 en "Front Raise: One Arm") | Rechazo |
+
+Las correcciones son reemplazos deterministas con un único resultado posible: como la temperatura es 0, el modelo
+repetiría el mismo error y rechazar la fila la dejaría sin traducir. Lo que no tiene una corrección única se rechaza y
+queda en `omitidos_traduccion.jsonl` para revisarlo con `--diagnostico`. Aplicadas sobre la muestra, las reglas nuevas
+no rechazan ninguna de las 14 filas correctas. No detectan el nombre desordenado "de pie Extensión de cadera: Inclinado"
+ni la ejecución sin sentido de "Seated Leg Raise" (phi3): esos errores solo los encuentra la revisión humana.
+
 ## Cómo ejecutarlo
 
 1. Aplicar la migración `Etapa9a3_TraduccionCatalogo` (la API lo hace al iniciar, o con `dotnet ef database update`).

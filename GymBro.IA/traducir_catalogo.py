@@ -30,7 +30,7 @@ Uso:
       [--limite N] [--commit-cada N] [--reintentos N] [--timeout SEG] [--pausa SEG] [--max-espera-429 SEG]
       [--max-errores-seguidos N]
   POSTGRES_PASSWORD=... OLLAMA_MODELO_TRADUCCION=<modelo> python traducir_catalogo.py [--dry-run] [--limite N] ...
-  POSTGRES_PASSWORD=... python traducir_catalogo.py --muestra 30   # CSV para la revisión por muestreo
+  POSTGRES_PASSWORD=... python traducir_catalogo.py --muestra 30 --estratificar   # CSV para la revisión por muestreo
 """
 import argparse
 import csv
@@ -592,19 +592,80 @@ def ejecutar_lote(cur, glosario: dict, traductor, version: str, limite: int, dry
     return resumen
 
 
-def exportar_muestra(cur, cantidad: int, ruta: str, semilla: int = 2026) -> int:
-    """CSV con original y traducción de una muestra aleatoria reproducible, para la revisión humana por muestreo."""
+def asignar_estratos(tamanios: dict, cantidad: int, minimo: int) -> dict:
+    """Cuántas filas tomar de cada estrato (versión de traducción) para una muestra de `cantidad`.
+
+    Primero cada estrato recibe `minimo` filas (o todas, si tiene menos), así ninguna versión queda afuera aunque sea
+    chica. El resto de la cuota se reparte en proporción a las filas que le quedan a cada estrato, por el método del
+    mayor resto (empates por nombre de versión, para que sea reproducible). Si los mínimos ya superan `cantidad`, la
+    muestra es más grande que lo pedido: se prioriza que aparezcan todas las versiones.
+    """
+    asignado = {v: min(n, minimo) for v, n in tamanios.items()}
+    resto = cantidad - sum(asignado.values())
+    disponibles = {v: tamanios[v] - asignado[v] for v in tamanios}
+    total_disp = sum(disponibles.values())
+    if resto <= 0 or total_disp == 0:
+        return asignado
+    resto = min(resto, total_disp)
+    cuotas = {v: resto * d / total_disp for v, d in disponibles.items()}
+    for v, c in cuotas.items():
+        asignado[v] += int(c)
+    faltan = resto - sum(int(c) for c in cuotas.values())
+    orden = sorted((v for v in cuotas if asignado[v] < tamanios[v]),
+                   key=lambda v: (-(cuotas[v] - int(cuotas[v])), v))
+    for v in orden[:faltan]:
+        asignado[v] += 1
+    return asignado
+
+
+def elegir_muestra(filas: list, cantidad: int, semilla: int = 2026, estratificar: bool = False,
+                   minimo_estrato: int = 3) -> list:
+    """Filas de la muestra, ordenadas por id. La versión de traducción es la última columna de cada fila."""
+    azar = random.Random(semilla)
+    if not estratificar:
+        return azar.sample(filas, min(cantidad, len(filas)))
+    estratos = {}
+    for fila in filas:
+        estratos.setdefault(fila[-1], []).append(fila)
+    cuotas = asignar_estratos({v: len(f) for v, f in estratos.items()}, cantidad, minimo_estrato)
+    muestra = []
+    for version in sorted(estratos):
+        muestra.extend(azar.sample(estratos[version], cuotas[version]))
+    return sorted(muestra, key=lambda f: f[0])
+
+
+def exportar_muestra(cur, cantidad: int, ruta: str, semilla: int = 2026, estratificar: bool = False,
+                     minimo_estrato: int = 3) -> dict:
+    """CSV con original y traducción de una muestra aleatoria reproducible, para la revisión humana por muestreo.
+
+    Con `estratificar`, la muestra se toma por traduccion_version (ver asignar_estratos). Devuelve cuántas filas de cada
+    versión salieron en la muestra y cuántas tiene cada versión en el catálogo.
+    """
     cur.execute("SELECT id, nombre, preparacion, ejecucion, texto_original::text, traduccion_version FROM ejercicios "
                 "WHERE traduccion_version IS NOT NULL ORDER BY id")
     filas = cur.fetchall()
-    muestra = random.Random(semilla).sample(filas, min(cantidad, len(filas)))
+    muestra = elegir_muestra(filas, cantidad, semilla, estratificar, minimo_estrato)
     with open(ruta, "w", newline="", encoding="utf-8") as f:
         w = csv.writer(f)
         w.writerow(["id", "nombre_original", "nombre", "ejecucion_original", "ejecucion", "version", "correcta (si/no)", "correccion"])
         for id_, nombre, _prep, ejec, original, version in muestra:
             o = json.loads(original)
             w.writerow([id_, o.get("nombre"), nombre, o.get("ejecucion"), ejec, version, "", ""])
-    return len(muestra)
+    reporte = {}
+    for fila in filas:
+        reporte.setdefault(fila[-1], {"catalogo": 0, "muestra": 0})["catalogo"] += 1
+    for fila in muestra:
+        reporte[fila[-1]]["muestra"] += 1
+    return reporte
+
+
+def formatear_reporte_muestra(reporte: dict, ruta: str) -> str:
+    total = sum(r["muestra"] for r in reporte.values())
+    lineas = [f"Muestra de {total} ejercicios en {ruta}", "  version | en la muestra | en el catalogo"]
+    for version in sorted(reporte, key=lambda v: (-reporte[v]["catalogo"], v)):
+        r = reporte[version]
+        lineas.append(f"  {version} | {r['muestra']} | {r['catalogo']}")
+    return "\n".join(lineas)
 
 
 def _entero_positivo(minimo: int):
@@ -634,6 +695,10 @@ def crear_parser() -> argparse.ArgumentParser:
     p.add_argument("--dry-run", action="store_true", help="traduce y muestra, sin guardar (igual consume cuota de la API)")
     p.add_argument("--limite", type=int, default=1000)
     p.add_argument("--muestra", type=int, help="exporta una muestra de N filas traducidas a muestra_traduccion.csv y termina")
+    p.add_argument("--estratificar", action="store_true",
+                   help="con --muestra, toma filas de cada traduccion_version (mínimo por versión y el resto proporcional)")
+    p.add_argument("--minimo-estrato", type=_entero_positivo(1), default=3,
+                   help="con --estratificar, filas mínimas por versión (o todas si tiene menos); por defecto 3")
     p.add_argument("--commit-cada", type=_entero_positivo(1), default=1,
                    help="confirma en la base cada N filas guardadas (por defecto 1: no se pierde nada ante un corte)")
     p.add_argument("--reintentos", type=_entero_positivo(0), default=2,
@@ -687,8 +752,9 @@ def main(argv=None):
     cur = conn.cursor()
     try:
         if a.muestra:
-            n = exportar_muestra(cur, a.muestra, "muestra_traduccion.csv")
-            print(f"Muestra de {n} ejercicios en muestra_traduccion.csv")
+            reporte = exportar_muestra(cur, a.muestra, "muestra_traduccion.csv", estratificar=a.estratificar,
+                                       minimo_estrato=a.minimo_estrato)
+            print(formatear_reporte_muestra(reporte, "muestra_traduccion.csv"))
             return
         traductor, etiqueta = crear_traductor(a)
         glosario = cargar_glosario()

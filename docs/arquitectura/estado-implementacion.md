@@ -39,7 +39,7 @@
 | Campos de sinergistas y estabilizadores en el formulario de ejercicio propio; perfil de inicio `GymBro.slnLaunch`; texto de revisión pendiente sin mencionar al entrenador; retiro de `WeatherForecastController` | Cliente y raíz de la solución | `ejercicio-form-dialog.spec.ts` (PR #1) |
 | Etapa 9b-3: aplicar un sustituto como ajuste de la decisión `Editada` (opción 1 del 28/11/2026). El revisor elige "Usar este sustituto" y confirma con "Guardar cambios"; el servidor exige ejercicio visible para el gimnasio del socio, activo, con equipamiento declarado, que no esté ya en la rutina y que no agregue violaciones R-LIM; no se admite en el protocolo de piernas; la auditoría `REVISION_RUTINA` registra el cambio | `RevisionPrescripcionService`, `revisiones-pendientes.ts`, `sustitutos-panel.ts` | `AplicarSustitutoTests`, `revisiones-pendientes.spec.ts`, `sustitutos-panel.spec.ts` |
 | Etapa 7c: armado y edición manual de rutinas por el Personal Trainer asignado, el Dueño y el propio Socio (`POST /api/Socio/{id}/prescripciones/manual`). Queda `Aprobada` por quien la arma, con su traza de revisión, origen `MANUAL` y `ExcluidaEstudio`; editar arma una rutina nueva a partir de otra (la anterior y sus sesiones no cambian). Rechaza valores imposibles, repetidos y ejercicios no disponibles o sin equipamiento; los límites R-LIM advierten y quedan registrados. La revisión muestra rol, tempo y carga sugerida del protocolo (limitación L1 de la 7d) | `RutinaManualService`, `rutina-editor-dialog.ts`, `rutinas-panel.ts`, `mi-rutina.ts` | `RutinaManualTests`, `rutina-editor-dialog.spec.ts` |
-| Etapa 9a-3: traducción persistida del catálogo. Migración `Etapa9a3_TraduccionCatalogo` (`texto_original` jsonb, `traduccion_version`); lote reejecutable `traducir_catalogo.py` (diccionario determinista para músculos y modelo local con glosario para el texto libre, con guardas); zona en español en las pantallas del catálogo. Verificado con pruebas; **no ejecutado** sobre la base del autor (ver Pendiente) | `GymBro.IA/traducir_catalogo.py`, `glosario_catalogo.json`, `catalogo-etiquetas.ts`, `docs/traduccion-catalogo.md` | `test_traducir_catalogo.py`, `MigracionTraduccionCatalogoTests`, `catalogo-etiquetas.spec.ts` |
+| Etapa 9a-3: traducción persistida del catálogo. Migración `Etapa9a3_TraduccionCatalogo` (`texto_original` jsonb, `traduccion_version`); lote reejecutable `traducir_catalogo.py` (diccionario determinista para músculos y modelo local con glosario para el texto libre, con guardas); zona en español en las pantallas del catálogo. Verificado con pruebas. Ejecutado sobre la base del autor (15/12/2026): 679 filas de origen Dataset, 0 pendientes. Cuatro procedimientos registrados en `traduccion_version`: groq:openai/gpt-oss-120b 255, groq:qwen/qwen3.8-27b 257, gemini:gemini-3.5-flash-lite 166, manual 1. Las 14 filas iniciales de phi3:latest se retradujeron con qwen | `GymBro.IA/traducir_catalogo.py`, `glosario_catalogo.json`, `catalogo-etiquetas.ts`, `docs/traduccion-catalogo.md` | `test_traducir_catalogo.py`, `MigracionTraduccionCatalogoTests`, `catalogo-etiquetas.spec.ts` |
 
 ## Parcial
 
@@ -53,7 +53,7 @@
 
 | Funcionalidad | Motivo | Referencia |
 |---|---|---|
-| Medición de fidelidad de la explicación (`GymBro.IA/evaluacion/evaluar_explicaciones.py`: % que pasa las guardas, % por guarda que falla, tiempo medio) | No estaba en los pasos pedidos de la 9b-4 y, además, se ejecuta solo con el PUNTO DE ESPERA 2 resuelto, sobre una base descartable con datos `Sintetico`. Hasta entonces el Cap. 4 informa la verificación con un modelo falso | `etapa-9b4-informe.md` (especificación 1.6) |
+| Medición de fidelidad de la explicación (`GymBro.IA/evaluacion/evaluar_explicaciones.py`) | Ya no corresponde a esta categoría: desde la 9b-5 está **Implementado, pendiente de ejecución (PUNTO DE ESPERA 2)**. Ver Pendiente | `etapa-9b5-informe.md` |
 
 ## Pendiente (acciones externas)
 
@@ -64,7 +64,8 @@
 | Aplicar en `gymbro_db` las migraciones `Etapa11_AsistenciaYCuotas` y `Etapa10b1_PrediccionAbandono` | Desarrollador |
 | Ejecutar `rol-analitica.sql` con contraseñas reales; configurar `Asistencia:ClaveQr` | Desarrollador |
 | Ejecutar el generador sintético en la base de desarrollo del autor | Desarrollador |
-| Ejecutar `traducir_catalogo.py` sobre la base (requiere el modelo del PUNTO DE ESPERA 2) y revisar una muestra (`--muestra 30`) | Autor |
+| Revisar la muestra estratificada (`--muestra 30 --estratificar`) y los términos Squat/Squatting y Lever | Autor |
+| Medición de fidelidad de la explicación: **Implementado, pendiente de ejecución (PUNTO DE ESPERA 2)**. Ejecutar `evaluar_explicaciones.py` sobre una base descartable con datos `Sintetico`; hasta entonces no hay cifras de un modelo real | Autor |
 
 ## Desviación
 

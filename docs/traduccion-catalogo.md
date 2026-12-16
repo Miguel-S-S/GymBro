@@ -142,7 +142,8 @@ En la muestra de 30 filas (`--muestra 30`), 16 necesitaron corrección y 14 qued
 están en `GymBro.IA/correcciones/2026-12-10_revision_muestra_30.sql` (cada `UPDATE` dice qué fila cambia y por qué; no
 modifica `texto_original` ni `traduccion_version`). Las 2 filas de `phi3:latest` de la muestra tenían errores de sentido
 (la ejecución de "Front Raise: One Arm" habla de la pierna y deja "stirrup" sin traducir); se retraducen junto con las
-otras filas de phi3 (bloque C del mismo archivo, que primero restaura el texto original).
+otras filas de phi3 (bloque C del mismo archivo, que primero restaura el texto original). Actualización (15/12/2026): las
+14 filas iniciales de `phi3:latest` se retradujeron con `qwen/qwen3.8-27b`; no quedan filas de phi3.
 
 Patrones que el script ahora trata, para que no se repitan en lo que falta traducir:
 
@@ -208,20 +209,27 @@ ni la ejecución sin sentido de "Seated Leg Raise" (phi3): esos errores solo los
 3. **Revisión por muestreo:** `python traducir_catalogo.py --muestra 30` genera `muestra_traduccion.csv` con el original
    y la traducción de 30 ejercicios elegidos al azar con semilla fija. Una persona marca cada fila como correcta o no.
 
-   Como el catálogo terminó traducido con varias versiones (dos modelos de Groq, Gemini, phi3 y una fila manual), la
+   Como el catálogo terminó traducido con varias versiones (dos modelos de Groq, Gemini y una fila manual), la
    muestra para el informe se toma con `--muestra 30 --estratificar`: cada versión aporta un mínimo de 3 filas (o todas
    si tiene menos) y el resto de la cuota se reparte en proporción al tamaño de cada versión, por mayor resto. Con el
-   conteo del 15/12/2026 (255, 243, 166, 14 y 1 filas) salen 10, 9, 7, 3 y 1. El script imprime cuántas filas de cada
+   conteo final del 15/12/2026 (679 filas: `groq:openai/gpt-oss-120b` 255, `groq:qwen/qwen3.8-27b` 257,
+   `gemini:gemini-3.5-flash-lite` 166 y `manual` 1) salen 10, 11, 8 y 1. El script imprime cuántas filas de cada
    versión salieron en la muestra y cuántas tiene cada una en el catálogo; el porcentaje correcto conviene informarlo
    por versión, aclarando que las versiones chicas están sobrerrepresentadas respecto de su peso en el catálogo.
    El informe debe describir el resultado como "traducción automática revisada por muestreo", con el tamaño de la muestra
    y el porcentaje correcto que se obtenga.
 
+   La fila `manual` es "Mountain Climber". La corrección de su nombre está en
+   `GymBro.IA/correcciones/2026-12-15_mountain_climber.sql` (pasa de "Escalador de montaña en suspensión" a
+   "Escaladores").
+
+   TODO (Miguel): confirmar si se aplicó y con qué texto. En una consulta de solo lectura a `gymbro_db` durante la etapa
+   9b-5, la fila todavía tenía el nombre "Escalador de montaña en suspensión".
+
 ## Límites
 
-- **No se ejecutó todavía** sobre la base del autor: el soporte de Groq y Gemini está probado solo contra un servidor
-  simulado (pedido, cabeceras, 429, 401, 5xx, lote completo), no contra las API reales. Falta la primera corrida real y
-  la revisión por muestreo.
+- Ejecutado sobre la base del autor (15/12/2026): 679 filas de origen Dataset, 0 pendientes. Las pruebas automáticas de
+  Groq y Gemini usan un servidor simulado. Falta la revisión de la muestra estratificada.
 - Las cifras de tiempo y tokens del lote con Groq son una estimación hecha sobre los textos del CSV, no una medición.
 - La versión guardada (`glosario-1.0/<modelo>`) no distingue el pedido al modelo: las filas que ya se hayan guardado
   antes del contexto para el nombre no se vuelven a traducir solas. Si hay nombres mal traducidos, se pueden revertir

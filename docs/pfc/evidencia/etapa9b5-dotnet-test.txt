@@ -1,0 +1,25 @@
+Etapa 9b-5 - pruebas unitarias .NET
+Comando: dotnet test GymBro.Tests/GymBro.Tests.csproj --artifacts-path .tmp-artifacts
+Commit: 392a9f23609b6d6ba3e93fc406c592c80d4399ae (rama main, sin commitear: cambios de la 9b-5 en el arbol de trabajo)
+Estado del arbol de trabajo (git status --short):
+ M docs/arquitectura/estado-implementacion.md
+ M docs/pfc/etapas/etapa-9b4-informe.md
+ M docs/traduccion-catalogo.md
+?? CLAUDE.md
+?? GymBro.IA/evaluacion/evaluar_explicaciones.py
+?? GymBro.IA/evaluacion/test_evaluar_explicaciones.py
+?? docs/pfc/evidencia/etapa9b5-dotnet-test.txt
+?? docs/pfc/evidencia/etapa9b5-python-evaluacion-test.txt
+?? docs/pfc/evidencia/etapa9b5-python-test.txt
+Fecha: 2026-12-16 20:04:24 -03:00
+------------------------------------------------------------
+  Determinando los proyectos que se van a restaurar...
+  Todos los proyectos están actualizados para la restauración.
+  GymBro.Domain -> C:\Users\miguel\source\repos\GymBro\.tmp-artifacts\bin\GymBro.Domain\debug\GymBro.Domain.dll
+  GymBro.Application -> C:\Users\miguel\source\repos\GymBro\.tmp-artifacts\bin\GymBro.Application\debug\GymBro.Application.dll
+  GymBro.Tests -> C:\Users\miguel\source\repos\GymBro\.tmp-artifacts\bin\GymBro.Tests\debug\GymBro.Tests.dll
+Serie de pruebas para C:\Users\miguel\source\repos\GymBro\.tmp-artifacts\bin\GymBro.Tests\debug\GymBro.Tests.dll (.NETCoreApp,Version=v10.0)
+1 archivos de prueba en total coincidieron con el patrón especificado.
+
+Correctas! - Con error:     0, Superado:   449, Omitido:     0, Total:   449, Duración: 476 ms - GymBro.Tests.dll (net10.0)
+Codigo de salida: 0

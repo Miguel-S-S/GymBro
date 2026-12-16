@@ -1,0 +1,34 @@
+Etapa 9b-5 - pruebas de Python de GymBro.IA/evaluacion (unittest), con la API simulada
+Comando: GymBro.IA/venv/Scripts/python.exe -m unittest discover -s GymBro.IA/evaluacion -p "test_*.py" -v
+Commit: 392a9f23609b6d6ba3e93fc406c592c80d4399ae (rama main, sin commitear: cambios de la 9b-5 en el arbol de trabajo)
+Estado del arbol de trabajo (git status --short):
+ M docs/arquitectura/estado-implementacion.md
+ M docs/pfc/etapas/etapa-9b4-informe.md
+ M docs/traduccion-catalogo.md
+?? CLAUDE.md
+?? GymBro.IA/evaluacion/evaluar_explicaciones.py
+?? GymBro.IA/evaluacion/test_evaluar_explicaciones.py
+?? docs/pfc/evidencia/etapa9b5-python-evaluacion-test.txt
+?? docs/pfc/evidencia/etapa9b5-python-test.txt
+Fecha: 2026-12-16 20:04:11 -03:00
+Interprete: Python 3.14.6 (GymBro.IA/venv).
+------------------------------------------------------------
+test_con_socios_indicados_no_lista_y_respeta_el_limite (test_evaluar_explicaciones.MedicionTests.test_con_socios_indicados_no_lista_y_respeta_el_limite) ... ok
+test_mide_la_latencia_del_lado_del_cliente_y_agrupa_los_motivos_desconocidos (test_evaluar_explicaciones.MedicionTests.test_mide_la_latencia_del_lado_del_cliente_y_agrupa_los_motivos_desconocidos) ... ok
+test_sin_socios_sin_prescripciones_o_todo_fallido_explica_el_motivo (test_evaluar_explicaciones.MedicionTests.test_sin_socios_sin_prescripciones_o_todo_fallido_explica_el_motivo) ... ok
+test_una_llamada_fallida_se_registra_y_no_entra_en_el_resumen (test_evaluar_explicaciones.MedicionTests.test_una_llamada_fallida_se_registra_y_no_entra_en_el_resumen) ... ok
+test_guarda_ids_y_conteos_sin_textos_ni_datos_del_socio (test_evaluar_explicaciones.ProgramaTests.test_guarda_ids_y_conteos_sin_textos_ni_datos_del_socio) ... ok
+test_sin_datos_o_sin_token_sale_con_codigo_1_y_no_escribe (test_evaluar_explicaciones.ProgramaTests.test_sin_datos_o_sin_token_sale_con_codigo_1_y_no_escribe) ... ok
+test_cuenta_por_motivo_y_calcula_porcentaje_y_latencias (test_evaluar_explicaciones.ResumenTests.test_cuenta_por_motivo_y_calcula_porcentaje_y_latencias) ... ok
+test_el_banco_tiene_al_menos_30_consultas_y_etiquetas_con_formato_valido (test_metricas.MetricasTests.test_el_banco_tiene_al_menos_30_consultas_y_etiquetas_con_formato_valido) ... ok
+test_rango_reciproco (test_metricas.MetricasTests.test_rango_reciproco) ... ok
+test_recall_en_k (test_metricas.MetricasTests.test_recall_en_k) ... ok
+test_resumen_con_valores_conocidos (test_metricas.MetricasTests.test_resumen_con_valores_conocidos) ... ok
+test_separar_ids (test_metricas.MetricasTests.test_separar_ids) ... ok
+test_sin_etiquetas_no_hay_metricas (test_metricas.MetricasTests.test_sin_etiquetas_no_hay_metricas) ... ok
+
+----------------------------------------------------------------------
+Ran 13 tests in 0.025s
+
+OK
+Codigo de salida: 0

@@ -1,6 +1,6 @@
 # Etapa 9b-4 (RF-16) — Explicación de la rutina con el modelo local
 
-Rama `main`, sobre `d09beea`. Cambios **sin commitear** en el árbol de trabajo. Evidencia: `docs/pfc/evidencia/etapa9b4-*.txt`. Sin migración. Cierra la **DV-17**.
+Integrado en main en el commit `392a9f2` (16/12/2026), con CI en verde. La evidencia se tomó sobre el árbol de trabajo, antes del commit, partiendo de `d09beea`. Evidencia: `docs/pfc/evidencia/etapa9b4-*.txt`. Sin migración. Cierra la **DV-17**.
 
 > **Fuente de la DV-17.** La desviación viene de *Consolidación 5 — Cierre de alcance y nuevas desviaciones (25/11/2026)*. Su texto es: "Explicación al Socio por RAG (caso b): se limita la 9b-2 al caso (a)". Los Profesores Orientadores la aceptaron. Antes de esta etapa no figuraba en `docs/`; se agregó en `docs/arquitectura/estado-implementacion.md`, marcada como resuelta por la 9b-4. La 9b-4 resuelve la necesidad de explicar la rutina, pero **no con RAG**: el modelo solo redacta hechos de la propia rutina (ver Limitaciones).
 
@@ -20,7 +20,7 @@ La IA no decide nada. El motor ya generó la rutina; esta etapa solo la explica 
 | `POST /explicar-prescripcion` en GymBro.IA (503 sin `OLLAMA_MODELO_GENERACION`, `format="json"`, temperatura 0) | Implementado y verificado con Ollama falso | `GymBro.IA/explicaciones.py`, `main.py` |
 | Botón "¿Por qué esta rutina?" en Mi rutina y panel de solo lectura en la revisión | Implementado y verificado (pruebas de componente) | `features/rutinas/explicacion-rutina.ts`, `mi-rutina.ts`, `revisiones-pendientes.ts` |
 | Auditoría `EXPLICACION_RUTINA` sin texto | Implementado y verificado | `ExplicacionPrescripcionService` |
-| Script de medición de fidelidad (especificación 1.6) | **Especificado, pero no implementado** (no estaba en los pasos pedidos y depende del PUNTO DE ESPERA 2) | — |
+| Script de medición de fidelidad (especificación 1.6) | No se hizo en esta etapa. Implementado en la 9b-5; pendiente de ejecución (PUNTO DE ESPERA 2) | `GymBro.IA/evaluacion/evaluar_explicaciones.py` |
 
 ### Comportamiento
 
@@ -85,4 +85,4 @@ Nuevos: `GymBro.Domain/Rules/ExplicadorPrescripcion.cs`, `GymBro.Application/DTO
 ## Pendientes
 
 - **PUNTO DE ESPERA 2:** elegir y configurar `OLLAMA_MODELO_GENERACION` y medir la fidelidad con un modelo real.
-- Decidir si se implementa `GymBro.IA/evaluacion/evaluar_explicaciones.py` (especificación 1.6) ahora o tras el PUNTO DE ESPERA 2.
+- Ejecutar `GymBro.IA/evaluacion/evaluar_explicaciones.py` (especificación 1.6, implementado en la 9b-5) tras el PUNTO DE ESPERA 2.

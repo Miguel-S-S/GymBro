@@ -1,4 +1,4 @@
--- Propuesta (NO ejecutada): corrige el nombre del único ejercicio traducido a mano (traduccion_version glosario-1.0/manual).
+-- Aplicada en gymbro_db el 16/12/2026 (UPDATE 1): corrige el nombre del único ejercicio traducido a mano (traduccion_version glosario-1.0/manual).
 -- "Mountain Climber" quedó como "Escalador de montaña en suspensión"; el original no menciona suspensión y el término
 -- habitual en español es "Escaladores". Revisar antes de ejecutar.
 

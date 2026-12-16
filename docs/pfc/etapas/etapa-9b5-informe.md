@@ -28,7 +28,7 @@ Los conteos de la 9a-3 (255, 257, 166 y 1; 679 filas, ninguna pendiente ni de ph
 3. **Latencia:** se mide del lado del cliente, con API, GymBro.IA y modelo incluidos.
 4. **Auditoría:** cada explicación pedida agrega una fila `EXPLICACION_RUTINA` en la base medida.
 5. **`estado-implementacion.md`:** la medición pasó a la sección "Pendiente" (implementado, falta una acción externa). En "Especificado" quedó una fila que remite ahí.
-6. **Fila manual de la 9a-3:** en `gymbro_db` todavía tenía el nombre "Escalador de montaña en suspensión", así que no se afirma que `2026-12-15_mountain_climber.sql` se haya aplicado. No se modificó la base. TODO en `docs/traduccion-catalogo.md`.
+6. **Fila manual de la 9a-3:** durante la etapa, `gymbro_db` todavía tenía el nombre "Escalador de montaña en suspensión". Después, el 16/12/2026 y a pedido del autor, se aplicó `2026-12-15_mountain_climber.sql` (`UPDATE 1`; ahora "Escaladores").
 7. **Pruebas de `evaluacion/`:** `python -m unittest discover -s GymBro.IA` no las incluye (la carpeta no es un paquete), así que se ejecutan aparte.
 
 ## Pruebas
@@ -50,5 +50,4 @@ Modificados: `docs/arquitectura/estado-implementacion.md`, `docs/pfc/etapas/etap
 ## Pendiente
 
 - Ejecutar `evaluar_explicaciones.py` con `OLLAMA_MODELO_GENERACION` configurado (PUNTO DE ESPERA 2).
-- Confirmar la corrección de "Mountain Climber".
 - Revisar la muestra estratificada y los términos Squat/Squatting y Lever.

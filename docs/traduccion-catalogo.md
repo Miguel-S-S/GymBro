@@ -219,12 +219,9 @@ ni la ejecución sin sentido de "Seated Leg Raise" (phi3): esos errores solo los
    El informe debe describir el resultado como "traducción automática revisada por muestreo", con el tamaño de la muestra
    y el porcentaje correcto que se obtenga.
 
-   La fila `manual` es "Mountain Climber". La corrección de su nombre está en
-   `GymBro.IA/correcciones/2026-12-15_mountain_climber.sql` (pasa de "Escalador de montaña en suspensión" a
-   "Escaladores").
-
-   TODO (Miguel): confirmar si se aplicó y con qué texto. En una consulta de solo lectura a `gymbro_db` durante la etapa
-   9b-5, la fila todavía tenía el nombre "Escalador de montaña en suspensión".
+   La fila `manual` es "Mountain Climber". Su nombre se corrigió el 16/12/2026 en `gymbro_db` con
+   `GymBro.IA/correcciones/2026-12-15_mountain_climber.sql`: pasó de "Escalador de montaña en suspensión" a
+   "Escaladores" (1 fila; `traduccion_version` no cambió).
 
 ## Límites
 

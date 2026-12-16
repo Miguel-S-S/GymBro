@@ -21,6 +21,7 @@
 | RF-13 | Generador sintético reproducible que usa los servicios reales |
 | RF-14 | Modelo de abandono con separación temporal y métricas con intervalos |
 | RF-15 | Aplicación de análisis (descriptiva, correlación, ANOVA, tableros) |
+| RF-16 | Explicar una rutina ("¿Por qué esta rutina?") describiendo decisiones ya tomadas por el motor, con un modelo local que solo redacta hechos deterministas, guardas en código y plantilla de respaldo; sin datos de salud hacia el modelo y sin guardar el texto |
 | RNF-01 | Ley 25.326: el Administrador de la Plataforma no accede a datos de salud; consentimiento para tratarlos |
 | RNF-02 | Sin secretos en el repositorio |
 | RNF-03 | Datos sintéticos rotulados; la analítica solo usa datos `Sintetico` |
@@ -47,6 +48,7 @@
 | Datos con verdad conocida | RF-13 | `GeneradorSintetico`, `ModeloSintetico`, `AlmacenSintetico` | `GeneradorSinteticoTests`, `GeneradorSinteticoModeloTests` | `etapa7e-*` |
 | Abandono | RF-14 | `GymBro.Analytics/gymbro_analytics/*`, `entrenar_abandono.py`, `puntuar_abandono.py`, `prediccion_abandono` | `test_abandono.py`, `RolAnaliticaTests`, `MigracionPrediccionAbandonoTests` | `etapa10b1-*`, `docs/pfc/analitica/reporte-abandono-20261125-213201.md` |
 | Análisis estadístico | RF-15 | `GymBro.Analytics/app/principal.py`, `estadistica.py` | `test_estadistica.py`, `test_app.py` | `etapa12-*` |
+| Explicación de la rutina | RF-16 | `ExplicadorPrescripcion`, `ExplicacionPrescripcionService`, `GeneradorExplicacionesIa`, `GymBro.IA/explicaciones.py`, `explicacion-rutina.ts` | `ExplicadorPrescripcionTests`, `ExplicacionVerificarTests`, `ExplicacionServiceTests`, `ExplicacionIntegracionTests`, `test_explicaciones.py`, `explicacion-rutina.spec.ts`, `mi-rutina.spec.ts` | `etapa9b4-*` (sin medición de fidelidad: PUNTO DE ESPERA 2) |
 | Privacidad de datos de salud | RNF-01 | `SocioAccessService`, filtros, consentimiento en `BienestarService` y `LimitacionesArticularesService` | `MatrizAutorizacionTests` (SA 403 en datos de salud) | `etapa13-dotnet-test.txt` |
 | Secretos fuera del repositorio | RNF-02 | `appsettings.Development.example.json`, user-secrets, variables de entorno | `ConfiguracionEjemploTests` | idem |
 | Datos sintéticos rotulados | RNF-03 | `OrigenDatos`, vistas `analitica.*`, `ENCABEZADO_SINTETICO` | `RolAnaliticaTests`, `GeneradorSinteticoTests` | `etapa10b1-ejecucion.txt` |

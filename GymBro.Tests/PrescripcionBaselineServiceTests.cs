@@ -92,6 +92,39 @@ namespace GymBro.Tests
             Assert.Empty(eventos.Mensajes);
         }
 
+        /// <summary>
+        /// Etapa 9b-4 (RF-16): el explicador lee zonas omitidas, filtro de equipamiento y origen de la dosis de los textos que
+        /// genera este servicio. Si cambia el formato de esos textos, esta prueba falla.
+        /// </summary>
+        [Fact]
+        public async Task Los_hechos_de_la_explicacion_leen_el_formato_real_de_las_observaciones_del_baseline()
+        {
+            var repo = RepoConDosisPorDefecto();
+            repo.Ejercicios.RemoveAll(e => e.ZonaObjetivo == "Arms");
+            var rutina = await Servicio(repo).GenerarAsync(SocioId);
+
+            var p = new PrescripcionEntrenamiento
+            {
+                OrigenGeneracion = rutina.OrigenGeneracion, Observaciones = rutina.Observaciones, Estado = EstadoPrescripcion.Aprobada,
+            };
+            foreach (var e in rutina.Ejercicios)
+                p.EjerciciosPrescritos.Add(new PrescripcionEjercicio
+                {
+                    Id = e.Id, Orden = e.Orden, SeriesObjetivo = e.SeriesObjetivo, RepeticionesMinimas = e.RepeticionesMinimas,
+                    RepeticionesMaximas = e.RepeticionesMaximas, DescansoObjetivoSegundos = e.DescansoObjetivoSegundos,
+                    Observaciones = e.Observaciones,
+                    Ejercicio = new Ejercicio { Nombre = e.Ejercicio, TipoMedida = Enum.Parse<TipoMedida>(e.TipoMedida) },
+                });
+
+            var h = ExplicadorPrescripcion.Construir(p, ObjetivoEntrenamiento.Mantenimiento, NivelExperiencia.Principiante);
+
+            Assert.Single(h.General.ZonasOmitidas);
+            Assert.Equal(rutina.Ejercicios.Count, h.Lineas.Count);
+            Assert.Contains(h.Lineas, l => l.OrigenDosis == ExplicadorPrescripcion.DosisTabla);
+            Assert.Contains(h.Lineas, l => l.OrigenDosis == ExplicadorPrescripcion.DosisPorDefecto);
+            Assert.DoesNotContain("IMC", System.Text.Json.JsonSerializer.Serialize(h), StringComparison.OrdinalIgnoreCase);
+        }
+
         [Fact]
         public void La_configuracion_por_defecto_del_baseline_y_las_dosis_del_proyecto_pasan_el_validador()
         {

@@ -109,6 +109,18 @@ namespace GymBro.Infrastructure.Repositories
                 .Where(e => e.FechaBaja == null && !e.Activo
                             && (alcance.Todos || (alcance.GimnasioId != null && e.GimnasioId == alcance.GimnasioId)));
 
+        public async Task<IReadOnlyList<string>> GetNombresPorZonasAsync(IReadOnlyCollection<string> zonas)
+        {
+            if (zonas.Count == 0) return Array.Empty<string>();
+            var minusculas = zonas.Select(z => z.ToLower()).ToList();
+            return await _context.Ejercicios
+                .AsNoTracking()
+                .Where(e => minusculas.Contains(e.ZonaObjetivo.ToLower()))
+                .Select(e => e.Nombre)
+                .Distinct()
+                .ToListAsync();
+        }
+
         public async Task<IReadOnlyList<string>> GetZonasObjetivoAsync()
         {
             return await _context.Ejercicios

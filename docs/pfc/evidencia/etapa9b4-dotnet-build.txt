@@ -1,0 +1,71 @@
+Etapa 9b-4 - explicacion de la rutina con el modelo local (RF-16), build
+Comando: dotnet build GymBro.slnx --artifacts-path .tmp-artifacts
+Commit: d09beea215d23a7180658c6add40fc398f350daf (rama main, sin commitear: cambios de la 9b-4 en el arbol de trabajo)
+Estado del arbol de trabajo (git status --short):
+ M GymBro.Api/Controllers/PrescripcionesController.cs
+ M GymBro.Api/Program.cs
+ M GymBro.Api/appsettings.json
+ M GymBro.Domain/Repositories/IEjercicioRepository.cs
+ M GymBro.IA/main.py
+ M GymBro.Infrastructure/Repositories/EjercicioRepository.cs
+ M GymBro.Tests/PrescripcionBaselineServiceTests.cs
+ M GymBro.Tests/SesionEntrenamientoServiceTests.cs
+ M GymBro.Web/src/app/core/api/prescripciones.api.ts
+ M GymBro.Web/src/app/core/models/acceso.models.ts
+ M GymBro.Web/src/app/features/mi/mi-rutina.ts
+ M GymBro.Web/src/app/features/revisiones/revisiones-pendientes.ts
+ M docs/arquitectura/casos-de-uso.md
+ M docs/arquitectura/estado-implementacion.md
+ M docs/arquitectura/requisitos.md
+?? CLAUDE.md
+?? GymBro.Application/DTOs/ExplicacionDtos.cs
+?? GymBro.Application/Services/ExplicacionPrescripcionService.cs
+?? GymBro.Domain/Rules/ExplicadorPrescripcion.cs
+?? GymBro.IA/explicaciones.py
+?? GymBro.IA/test_explicaciones.py
+?? GymBro.Infrastructure/ExternalServices/GeneradorExplicacionesIa.cs
+?? GymBro.Tests.Integration/ExplicacionIntegracionTests.cs
+?? GymBro.Tests/ExplicacionServiceTests.cs
+?? GymBro.Tests/ExplicacionVerificarTests.cs
+?? GymBro.Tests/ExplicadorPrescripcionTests.cs
+?? GymBro.Web/src/app/features/mi/mi-rutina.spec.ts
+?? GymBro.Web/src/app/features/rutinas/explicacion-rutina.spec.ts
+?? GymBro.Web/src/app/features/rutinas/explicacion-rutina.ts
+?? docs/pfc/etapas/etapa-9b4-informe.md
+?? docs/pfc/evidencia/etapa9b4-dotnet-build.txt
+?? docs/pfc/evidencia/etapa9b4-dotnet-test-integracion.txt
+?? docs/pfc/evidencia/etapa9b4-dotnet-test.txt
+?? docs/pfc/evidencia/etapa9b4-ng-build.txt
+?? docs/pfc/evidencia/etapa9b4-ng-test.txt
+?? docs/pfc/evidencia/etapa9b4-python-test.txt
+Fecha: 2026-12-16 18:43:04 -03:00
+------------------------------------------------------------
+  Determinando los proyectos que se van a restaurar...
+  Todos los proyectos están actualizados para la restauración.
+  WorkingDirectory: C:\Users\miguel\source\repos\GymBro\GymBro.Web
+  ProcessStartInfo.WorkingDirectory: C:\Users\miguel\source\repos\GymBro\GymBro.Web\
+  GymBro.IA -> C:\Users\miguel\source\repos\GymBro\.tmp-artifacts\bin\GymBro.IA\debug\GymBro.IA.dll
+  GymBro.Domain -> C:\Users\miguel\source\repos\GymBro\.tmp-artifacts\bin\GymBro.Domain\debug\GymBro.Domain.dll
+  GymBro.Application -> C:\Users\miguel\source\repos\GymBro\.tmp-artifacts\bin\GymBro.Application\debug\GymBro.Application.dll
+C:\Program Files (x86)\Microsoft Visual Studio\Shared\NuGetPackages\microsoft.visualstudio.javascript.sdk\1.0.6165494\Sdk\Sdk.targets(293,3): warning : Creating Warning semver, (Package: @angular/build, Severity: critical) [C:\Users\miguel\source\repos\GymBro\GymBro.Web\GymBro.Web.esproj]
+C:\Program Files (x86)\Microsoft Visual Studio\Shared\NuGetPackages\microsoft.visualstudio.javascript.sdk\1.0.6165494\Sdk\Sdk.targets(293,3): warning : Creating Warning semver, (Package: @angular/cli, Severity: moderate) [C:\Users\miguel\source\repos\GymBro\GymBro.Web\GymBro.Web.esproj]
+C:\Program Files (x86)\Microsoft Visual Studio\Shared\NuGetPackages\microsoft.visualstudio.javascript.sdk\1.0.6165494\Sdk\Sdk.targets(293,3): warning : Creating Warning css-what accepts and re-emits raw CSS structural delimiters in selectors (scope-escape / CSS injection in consumers), (Package: css-what, Severity: moderate) [C:\Users\miguel\source\repos\GymBro\GymBro.Web\GymBro.Web.esproj]
+C:\Program Files (x86)\Microsoft Visual Studio\Shared\NuGetPackages\microsoft.visualstudio.javascript.sdk\1.0.6165494\Sdk\Sdk.targets(293,3): warning : Creating Warning node-semver has Regular Expression Denial of Service (ReDoS) in range parsing, (Package: semver, Severity: moderate) [C:\Users\miguel\source\repos\GymBro\GymBro.Web\GymBro.Web.esproj]
+C:\Program Files (x86)\Microsoft Visual Studio\Shared\NuGetPackages\microsoft.visualstudio.javascript.sdk\1.0.6165494\Sdk\Sdk.targets(293,3): warning : Creating Warning Vite: Network-exposed development server permits remote code execution, (Package: vite, Severity: critical) [C:\Users\miguel\source\repos\GymBro\GymBro.Web\GymBro.Web.esproj]
+  GymBro.Tests -> C:\Users\miguel\source\repos\GymBro\.tmp-artifacts\bin\GymBro.Tests\debug\GymBro.Tests.dll
+  GymBro.Infrastructure -> C:\Users\miguel\source\repos\GymBro\.tmp-artifacts\bin\GymBro.Infrastructure\debug\GymBro.Infrastructure.dll
+  GymBro.Api -> C:\Users\miguel\source\repos\GymBro\.tmp-artifacts\bin\GymBro.Api\debug\GymBro.Api.dll
+  GymBro.Tests.Integration -> C:\Users\miguel\source\repos\GymBro\.tmp-artifacts\bin\GymBro.Tests.Integration\debug\GymBro.Tests.Integration.dll
+
+Compilación correcta.
+
+C:\Program Files (x86)\Microsoft Visual Studio\Shared\NuGetPackages\microsoft.visualstudio.javascript.sdk\1.0.6165494\Sdk\Sdk.targets(293,3): warning : Creating Warning semver, (Package: @angular/build, Severity: critical) [C:\Users\miguel\source\repos\GymBro\GymBro.Web\GymBro.Web.esproj]
+C:\Program Files (x86)\Microsoft Visual Studio\Shared\NuGetPackages\microsoft.visualstudio.javascript.sdk\1.0.6165494\Sdk\Sdk.targets(293,3): warning : Creating Warning semver, (Package: @angular/cli, Severity: moderate) [C:\Users\miguel\source\repos\GymBro\GymBro.Web\GymBro.Web.esproj]
+C:\Program Files (x86)\Microsoft Visual Studio\Shared\NuGetPackages\microsoft.visualstudio.javascript.sdk\1.0.6165494\Sdk\Sdk.targets(293,3): warning : Creating Warning css-what accepts and re-emits raw CSS structural delimiters in selectors (scope-escape / CSS injection in consumers), (Package: css-what, Severity: moderate) [C:\Users\miguel\source\repos\GymBro\GymBro.Web\GymBro.Web.esproj]
+C:\Program Files (x86)\Microsoft Visual Studio\Shared\NuGetPackages\microsoft.visualstudio.javascript.sdk\1.0.6165494\Sdk\Sdk.targets(293,3): warning : Creating Warning node-semver has Regular Expression Denial of Service (ReDoS) in range parsing, (Package: semver, Severity: moderate) [C:\Users\miguel\source\repos\GymBro\GymBro.Web\GymBro.Web.esproj]
+C:\Program Files (x86)\Microsoft Visual Studio\Shared\NuGetPackages\microsoft.visualstudio.javascript.sdk\1.0.6165494\Sdk\Sdk.targets(293,3): warning : Creating Warning Vite: Network-exposed development server permits remote code execution, (Package: vite, Severity: critical) [C:\Users\miguel\source\repos\GymBro\GymBro.Web\GymBro.Web.esproj]
+    5 Advertencia(s)
+    0 Errores
+
+Tiempo transcurrido 00:00:22.93
+Codigo de salida: 0

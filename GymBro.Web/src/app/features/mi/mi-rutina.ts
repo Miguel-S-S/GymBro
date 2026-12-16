@@ -11,6 +11,7 @@ import { RutinaPendiente } from '../../core/models/acceso.models';
 import { mensajeDeError } from '../../core/util/api-error';
 import { etiquetaEstado } from '../../core/util/rutina-formato';
 import { RutinaEditorDialog, RutinaEditorDatos } from '../rutinas/rutina-editor-dialog';
+import { ExplicacionRutina } from '../rutinas/explicacion-rutina';
 import { RutinaEjercicioCard } from '../rutinas/rutina-ejercicio-card';
 import { rutinaVigente } from './entrenamiento';
 
@@ -20,7 +21,7 @@ import { rutinaVigente } from './entrenamiento';
  */
 @Component({
   selector: 'app-mi-rutina',
-  imports: [DatePipe, RouterLink, MatButtonModule, MatIconModule, MatProgressBarModule, RutinaEjercicioCard],
+  imports: [DatePipe, RouterLink, MatButtonModule, MatIconModule, MatProgressBarModule, RutinaEjercicioCard, ExplicacionRutina],
   template: `
     <h1 class="titulo">Mi rutina</h1>
     @if (cargando()) {
@@ -33,6 +34,8 @@ import { rutinaVigente } from './entrenamiento';
       @for (e of r.ejercicios; track e.id) {
         <app-rutina-ejercicio-card [ejercicio]="e" />
       }
+      <!-- Etapa 9b-4 (RF-16): explicación de solo lectura; no cambia la rutina. -->
+      <app-explicacion-rutina [socioId]="r.socioId" [rutinaId]="r.id" />
       <a mat-flat-button class="principal" routerLink="/mi/entrenar"><mat-icon>play_arrow</mat-icon> Entrenar</a>
       <button mat-stroked-button type="button" class="secundario editar" (click)="abrirEditor(r)"><mat-icon>edit</mat-icon> Editar mi rutina</button>
     } @else {

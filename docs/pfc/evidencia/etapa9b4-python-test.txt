@@ -1,0 +1,154 @@
+Etapa 9b-4 - explicacion de la rutina con el modelo local (RF-16), pruebas de Python (unittest), con Ollama reemplazado por un doble
+Comando: GymBro.IA/venv/Scripts/python.exe -m unittest discover -s GymBro.IA -p "test_*.py" -v
+Commit: d09beea215d23a7180658c6add40fc398f350daf (rama main, sin commitear: cambios de la 9b-4 en el arbol de trabajo)
+Estado del arbol de trabajo (git status --short):
+ M GymBro.Api/Controllers/PrescripcionesController.cs
+ M GymBro.Api/Program.cs
+ M GymBro.Api/appsettings.json
+ M GymBro.Domain/Repositories/IEjercicioRepository.cs
+ M GymBro.IA/main.py
+ M GymBro.Infrastructure/Repositories/EjercicioRepository.cs
+ M GymBro.Tests/PrescripcionBaselineServiceTests.cs
+ M GymBro.Tests/SesionEntrenamientoServiceTests.cs
+ M GymBro.Web/src/app/core/api/prescripciones.api.ts
+ M GymBro.Web/src/app/core/models/acceso.models.ts
+ M GymBro.Web/src/app/features/mi/mi-rutina.ts
+ M GymBro.Web/src/app/features/revisiones/revisiones-pendientes.ts
+ M docs/arquitectura/casos-de-uso.md
+ M docs/arquitectura/estado-implementacion.md
+ M docs/arquitectura/requisitos.md
+?? CLAUDE.md
+?? GymBro.Application/DTOs/ExplicacionDtos.cs
+?? GymBro.Application/Services/ExplicacionPrescripcionService.cs
+?? GymBro.Domain/Rules/ExplicadorPrescripcion.cs
+?? GymBro.IA/explicaciones.py
+?? GymBro.IA/test_explicaciones.py
+?? GymBro.Infrastructure/ExternalServices/GeneradorExplicacionesIa.cs
+?? GymBro.Tests.Integration/ExplicacionIntegracionTests.cs
+?? GymBro.Tests/ExplicacionServiceTests.cs
+?? GymBro.Tests/ExplicacionVerificarTests.cs
+?? GymBro.Tests/ExplicadorPrescripcionTests.cs
+?? GymBro.Web/src/app/features/mi/mi-rutina.spec.ts
+?? GymBro.Web/src/app/features/rutinas/explicacion-rutina.spec.ts
+?? GymBro.Web/src/app/features/rutinas/explicacion-rutina.ts
+?? docs/pfc/etapas/etapa-9b4-informe.md
+?? docs/pfc/evidencia/etapa9b4-dotnet-build.txt
+?? docs/pfc/evidencia/etapa9b4-dotnet-test-integracion.txt
+?? docs/pfc/evidencia/etapa9b4-dotnet-test.txt
+?? docs/pfc/evidencia/etapa9b4-ng-build.txt
+?? docs/pfc/evidencia/etapa9b4-ng-test.txt
+?? docs/pfc/evidencia/etapa9b4-python-test.txt
+Fecha: 2026-12-16 18:44:48 -03:00
+Interprete: Python 3.14.6 (GymBro.IA/venv). pytest no esta instalado: el proyecto usa unittest (D-10b1-7).
+------------------------------------------------------------
+C:\Users\miguel\source\repos\GymBro\GymBro.IA\venv\Lib\site-packages\fastapi\testclient.py:1: StarletteDeprecationWarning: Using `httpx` with `starlette.testclient` is deprecated; install `httpx2` instead.
+  from starlette.testclient import TestClient as TestClient  # noqa
+test_devuelve_el_texto_del_modelo_y_pide_json_con_temperatura_0 (test_explicaciones.ExplicacionesTests.test_devuelve_el_texto_del_modelo_y_pide_json_con_temperatura_0) ... ok
+test_el_mensaje_de_sistema_pide_usar_solo_los_datos_y_prohibe_inventar (test_explicaciones.ExplicacionesTests.test_el_mensaje_de_sistema_pide_usar_solo_los_datos_y_prohibe_inventar) ... ok
+test_el_usuario_recibe_los_hechos_sin_valores_nulos (test_explicaciones.ExplicacionesTests.test_el_usuario_recibe_los_hechos_sin_valores_nulos) ... ok
+test_los_mensajes_no_llevan_datos_de_salud_aunque_el_pedido_los_traiga (test_explicaciones.ExplicacionesTests.test_los_mensajes_no_llevan_datos_de_salud_aunque_el_pedido_los_traiga) ... ok
+test_no_valida_la_salida_la_devuelve_tal_cual (test_explicaciones.ExplicacionesTests.test_no_valida_la_salida_la_devuelve_tal_cual) ... ok
+test_ollama_caido_responde_503 (test_explicaciones.ExplicacionesTests.test_ollama_caido_responde_503) ... ok
+test_sin_hechos_o_sin_lineas_responde_422 (test_explicaciones.ExplicacionesTests.test_sin_hechos_o_sin_lineas_responde_422) ... ok
+test_sin_modelo_configurado_responde_503 (test_explicaciones.ExplicacionesTests.test_sin_modelo_configurado_responde_503) ... ok
+test_ollama_caido_responde_503 (test_main.GenerarEmbeddingTests.test_ollama_caido_responde_503) ... ok
+test_sin_texto_responde_400 (test_main.GenerarEmbeddingTests.test_sin_texto_responde_400) ... ok
+test_texto_en_el_cuerpo (test_main.GenerarEmbeddingTests.test_texto_en_el_cuerpo) ... ok
+test_texto_en_la_cadena_de_consulta_sigue_funcionando (test_main.GenerarEmbeddingTests.test_texto_en_la_cadena_de_consulta_sigue_funcionando) ... ok
+test_devuelve_el_texto_del_modelo_y_pide_json_con_temperatura_0 (test_sustitutos.SustitutosTests.test_devuelve_el_texto_del_modelo_y_pide_json_con_temperatura_0) ... ok
+test_el_mensaje_de_sistema_prohibe_inventar (test_sustitutos.SustitutosTests.test_el_mensaje_de_sistema_prohibe_inventar) ... ok
+test_ollama_caido_responde_503 (test_sustitutos.SustitutosTests.test_ollama_caido_responde_503) ... ok
+test_respeta_conjunto (test_sustitutos.SustitutosTests.test_respeta_conjunto) ... ok
+test_sin_candidatos_o_motivo_responde_422 (test_sustitutos.SustitutosTests.test_sin_candidatos_o_motivo_responde_422) ... ok
+test_sin_modelo_configurado_responde_503 (test_sustitutos.SustitutosTests.test_sin_modelo_configurado_responde_503) ... ok
+test_429_con_espera_larga_detiene_el_lote (test_traducir_catalogo.ApiSimuladaTests.test_429_con_espera_larga_detiene_el_lote) ... ok
+test_429_de_gemini_usa_retry_delay_del_cuerpo (test_traducir_catalogo.ApiSimuladaTests.test_429_de_gemini_usa_retry_delay_del_cuerpo) ... C:\Users\miguel\AppData\Local\Python\pythoncore-3.14-64\Lib\tempfile.py:484: ResourceWarning: Implicitly cleaning up <HTTPError 429: 'Too Many Requests'>
+  _warnings.warn(self.warn_message, ResourceWarning)
+ok
+test_429_espera_lo_que_pide_retry_after_y_no_gasta_reintentos (test_traducir_catalogo.ApiSimuladaTests.test_429_espera_lo_que_pide_retry_after_y_no_gasta_reintentos) ... ok
+test_429_repetidos_sin_fin_detienen_el_lote (test_traducir_catalogo.ApiSimuladaTests.test_429_repetidos_sin_fin_detienen_el_lote) ... ok
+test_5xx_se_reintenta_y_400_no (test_traducir_catalogo.ApiSimuladaTests.test_5xx_se_reintenta_y_400_no) ... ok
+test_clave_rechazada_detiene_el_lote_sin_mostrar_la_clave (test_traducir_catalogo.ApiSimuladaTests.test_clave_rechazada_detiene_el_lote_sin_mostrar_la_clave) ... ok
+test_gemini_no_manda_semilla (test_traducir_catalogo.ApiSimuladaTests.test_gemini_no_manda_semilla) ... ok
+test_lote_completo_contra_la_api_simulada_guarda_version_con_proveedor (test_traducir_catalogo.ApiSimuladaTests.test_lote_completo_contra_la_api_simulada_guarda_version_con_proveedor) ... ok
+test_pausa_minima_entre_llamadas (test_traducir_catalogo.ApiSimuladaTests.test_pausa_minima_entre_llamadas) ... ok
+test_pedido_compatible_con_openai_y_respuesta_limpia (test_traducir_catalogo.ApiSimuladaTests.test_pedido_compatible_con_openai_y_respuesta_limpia) ... ok
+test_respuesta_sin_choices_es_error_de_la_fila (test_traducir_catalogo.ApiSimuladaTests.test_respuesta_sin_choices_es_error_de_la_fila) ... ok
+test_commit_cada_n_y_el_resto_al_final (test_traducir_catalogo.CommitYErroresTests.test_commit_cada_n_y_el_resto_al_final) ... ok
+test_dry_run_no_confirma (test_traducir_catalogo.CommitYErroresTests.test_dry_run_no_confirma) ... ok
+test_por_defecto_confirma_cada_fila (test_traducir_catalogo.CommitYErroresTests.test_por_defecto_confirma_cada_fila) ... ok
+test_se_detiene_tras_errores_seguidos_y_conserva_lo_confirmado (test_traducir_catalogo.CommitYErroresTests.test_se_detiene_tras_errores_seguidos_y_conserva_lo_confirmado) ... ok
+test_sin_tope_de_errores_sigue_hasta_el_final (test_traducir_catalogo.CommitYErroresTests.test_sin_tope_de_errores_sigue_hasta_el_final) ... ok
+test_una_fila_con_error_de_red_se_salta_sin_sql_y_el_lote_sigue (test_traducir_catalogo.CommitYErroresTests.test_una_fila_con_error_de_red_se_salta_sin_sql_y_el_lote_sigue) ... ok
+test_groq_por_defecto (test_traducir_catalogo.ConfiguracionProveedorTests.test_groq_por_defecto) ... ok
+test_modelo_y_esfuerzo_elegidos (test_traducir_catalogo.ConfiguracionProveedorTests.test_modelo_y_esfuerzo_elegidos) ... ok
+test_ollama_conserva_la_etiqueta_historica (test_traducir_catalogo.ConfiguracionProveedorTests.test_ollama_conserva_la_etiqueta_historica) ... ok
+test_sin_clave_termina_con_mensaje (test_traducir_catalogo.ConfiguracionProveedorTests.test_sin_clave_termina_con_mensaje) ... ok
+test_el_extracto_se_corta_en_una_palabra (test_traducir_catalogo.ContextoNombreTests.test_el_extracto_se_corta_en_una_palabra) ... ok
+test_el_glosario_del_nombre_sale_solo_del_nombre (test_traducir_catalogo.ContextoNombreTests.test_el_glosario_del_nombre_sale_solo_del_nombre) ... ok
+test_el_nombre_lleva_contexto_de_referencia_y_los_demas_campos_no (test_traducir_catalogo.ContextoNombreTests.test_el_nombre_lleva_contexto_de_referencia_y_los_demas_campos_no) ... ok
+test_sin_contexto_disponible_no_se_agrega_el_bloque (test_traducir_catalogo.ContextoNombreTests.test_sin_contexto_disponible_no_se_agrega_el_bloque) ... ok
+test_cuota_agotada_detiene_el_lote_y_conserva_lo_confirmado (test_traducir_catalogo.CuotaAgotadaTests.test_cuota_agotada_detiene_el_lote_y_conserva_lo_confirmado) ... ok
+test_flags_de_diagnostico (test_traducir_catalogo.DiagnosticoOmitidosTests.test_flags_de_diagnostico) ... ok
+test_motivo_de_cada_regla (test_traducir_catalogo.DiagnosticoOmitidosTests.test_motivo_de_cada_regla) ... ok
+test_omitido_informa_regla_y_con_diagnostico_la_respuesta_cruda (test_traducir_catalogo.DiagnosticoOmitidosTests.test_omitido_informa_regla_y_con_diagnostico_la_respuesta_cruda) ... ok
+test_registro_de_omitidos_solo_fuera_de_dry_run (test_traducir_catalogo.DiagnosticoOmitidosTests.test_registro_de_omitidos_solo_fuera_de_dry_run) ... ok
+test_seleccion_por_ids_o_excluyendo_omitidos (test_traducir_catalogo.DiagnosticoOmitidosTests.test_seleccion_por_ids_o_excluyendo_omitidos) ... ok
+test_sin_diagnostico_solo_la_linea_de_omitido (test_traducir_catalogo.DiagnosticoOmitidosTests.test_sin_diagnostico_solo_la_linea_de_omitido) ... ok
+test_dos_puntos_internos_si_el_original_los_tiene (test_traducir_catalogo.FalsosRechazosTests.test_dos_puntos_internos_si_el_original_los_tiene) ... ok
+test_texto_en_ingles_sin_traducir_se_sigue_rechazando (test_traducir_catalogo.FalsosRechazosTests.test_texto_en_ingles_sin_traducir_se_sigue_rechazando) ... ok
+test_texto_que_ya_estaba_en_espanol_se_acepta_igual (test_traducir_catalogo.FalsosRechazosTests.test_texto_que_ya_estaba_en_espanol_se_acepta_igual) ... ok
+test_el_glosario_tiene_version_y_las_tres_secciones (test_traducir_catalogo.GlosarioTests.test_el_glosario_tiene_version_y_las_tres_secciones) ... ok
+test_listas_de_musculos_por_diccionario_sin_modelo (test_traducir_catalogo.GlosarioTests.test_listas_de_musculos_por_diccionario_sin_modelo) ... ok
+test_musculo_principal_por_diccionario (test_traducir_catalogo.GlosarioTests.test_musculo_principal_por_diccionario) ... ok
+test_solo_pasa_al_modelo_los_terminos_que_aparecen (test_traducir_catalogo.GlosarioTests.test_solo_pasa_al_modelo_los_terminos_que_aparecen) ... ok
+test_dos_traducciones_distintas_no_se_adivinan (test_traducir_catalogo.GuardasTests.test_dos_traducciones_distintas_no_se_adivinan) ... ok
+test_guardas_rechazan_restos_de_explicacion (test_traducir_catalogo.GuardasTests.test_guardas_rechazan_restos_de_explicacion) ... ok
+test_limpia_etiquetas_variadas (test_traducir_catalogo.GuardasTests.test_limpia_etiquetas_variadas) ... ok
+test_limpia_prefijos_y_comillas (test_traducir_catalogo.GuardasTests.test_limpia_prefijos_y_comillas) ... ok
+test_limpia_salidas_multilinea_con_explicacion (test_traducir_catalogo.GuardasTests.test_limpia_salidas_multilinea_con_explicacion) ... ok
+test_nombre_sin_punto_final_pero_el_texto_libre_lo_conserva (test_traducir_catalogo.GuardasTests.test_nombre_sin_punto_final_pero_el_texto_libre_lo_conserva) ... ok
+test_salidas_invalidas (test_traducir_catalogo.GuardasTests.test_salidas_invalidas) ... ok
+test_dry_run_no_escribe (test_traducir_catalogo.LoteTests.test_dry_run_no_escribe) ... ok
+test_el_pedido_al_modelo_lleva_el_glosario (test_traducir_catalogo.LoteTests.test_el_pedido_al_modelo_lleva_el_glosario) ... ok
+test_si_un_campo_falla_la_fila_no_se_guarda (test_traducir_catalogo.LoteTests.test_si_un_campo_falla_la_fila_no_se_guarda) ... ok
+test_solo_selecciona_ejercicios_del_dataset_sin_traducir (test_traducir_catalogo.LoteTests.test_solo_selecciona_ejercicios_del_dataset_sin_traducir) ... ok
+test_traduce_guarda_el_original_y_la_version (test_traducir_catalogo.LoteTests.test_traduce_guarda_el_original_y_la_version) ... ok
+test_el_resto_respeta_la_proporcion_y_nunca_supera_el_estrato (test_traducir_catalogo.MuestraEstratificadaTests.test_el_resto_respeta_la_proporcion_y_nunca_supera_el_estrato) ... ok
+test_exportar_muestra_escribe_el_csv_y_reporta_por_version (test_traducir_catalogo.MuestraEstratificadaTests.test_exportar_muestra_escribe_el_csv_y_reporta_por_version) ... C:\Users\miguel\AppData\Local\Python\pythoncore-3.14-64\Lib\tempfile.py:484: ResourceWarning: Implicitly cleaning up <HTTPError 503: 'Service Unavailable'>
+  _warnings.warn(self.warn_message, ResourceWarning)
+C:\Users\miguel\AppData\Local\Python\pythoncore-3.14-64\Lib\tempfile.py:484: ResourceWarning: Implicitly cleaning up <HTTPError 400: 'Bad Request'>
+  _warnings.warn(self.warn_message, ResourceWarning)
+C:\Users\miguel\AppData\Local\Python\pythoncore-3.14-64\Lib\tempfile.py:484: ResourceWarning: Implicitly cleaning up <HTTPError 401: 'Unauthorized'>
+  _warnings.warn(self.warn_message, ResourceWarning)
+ok
+test_muestra_estratificada_reproducible_ordenada_y_sin_repetidos (test_traducir_catalogo.MuestraEstratificadaTests.test_muestra_estratificada_reproducible_ordenada_y_sin_repetidos) ... ok
+test_opciones_de_linea_de_comandos (test_traducir_catalogo.MuestraEstratificadaTests.test_opciones_de_linea_de_comandos) ... ok
+test_reparto_con_el_catalogo_real_incluye_todas_las_versiones (test_traducir_catalogo.MuestraEstratificadaTests.test_reparto_con_el_catalogo_real_incluye_todas_las_versiones) ... ok
+test_si_los_minimos_superan_la_cuota_se_respetan_los_minimos (test_traducir_catalogo.MuestraEstratificadaTests.test_si_los_minimos_superan_la_cuota_se_respetan_los_minimos) ... ok
+test_sin_estratificar_se_mantiene_la_muestra_aleatoria_simple (test_traducir_catalogo.MuestraEstratificadaTests.test_sin_estratificar_se_mantiene_la_muestra_aleatoria_simple) ... ok
+test_flags_nuevos_y_validacion (test_traducir_catalogo.ParametrosTests.test_flags_nuevos_y_validacion) ... ok
+test_valores_por_defecto_compatibles (test_traducir_catalogo.ParametrosTests.test_valores_por_defecto_compatibles) ... ok
+test_agotados_los_reintentos_lanza_error_de_traduccion (test_traducir_catalogo.ReintentosTests.test_agotados_los_reintentos_lanza_error_de_traduccion) ... ok
+test_http_404_no_se_reintenta (test_traducir_catalogo.ReintentosTests.test_http_404_no_se_reintenta) ... C:\Users\miguel\AppData\Local\Python\pythoncore-3.14-64\Lib\tempfile.py:484: ResourceWarning: Implicitly cleaning up <HTTPError 404: 'error'>
+  _warnings.warn(self.warn_message, ResourceWarning)
+ok
+test_reintenta_ante_timeout_y_url_error_con_espera_creciente (test_traducir_catalogo.ReintentosTests.test_reintenta_ante_timeout_y_url_error_con_espera_creciente) ... ok
+test_reintenta_http_5xx (test_traducir_catalogo.ReintentosTests.test_reintenta_http_5xx) ... ok
+test_respuesta_inesperada_es_error_de_la_fila (test_traducir_catalogo.ReintentosTests.test_respuesta_inesperada_es_error_de_la_fila) ... ok
+test_sin_reintentos (test_traducir_catalogo.ReintentosTests.test_sin_reintentos) ... ok
+test_concordancia_con_sustantivos_femeninos (test_traducir_catalogo.RevisionMuestraTests.test_concordancia_con_sustantivos_femeninos) ... ok
+test_el_lote_aplica_correcciones_antes_de_las_guardas (test_traducir_catalogo.RevisionMuestraTests.test_el_lote_aplica_correcciones_antes_de_las_guardas) ... ok
+test_new_solo_se_quita_si_el_original_lo_tiene (test_traducir_catalogo.RevisionMuestraTests.test_new_solo_se_quita_si_el_original_lo_tiene) ... ok
+test_nombre_con_palabra_repetida_que_el_original_no_repite (test_traducir_catalogo.RevisionMuestraTests.test_nombre_con_palabra_repetida_que_el_original_no_repite) ... ok
+test_nombre_sin_marca_new_y_con_mayuscula_inicial (test_traducir_catalogo.RevisionMuestraTests.test_nombre_sin_marca_new_y_con_mayuscula_inicial) ... ok
+test_prefijo_repetido_en_el_nombre (test_traducir_catalogo.RevisionMuestraTests.test_prefijo_repetido_en_el_nombre) ... ok
+test_rechaza_equipamiento_sin_traducir_y_sustantivos_pegados (test_traducir_catalogo.RevisionMuestraTests.test_rechaza_equipamiento_sin_traducir_y_sustantivos_pegados) ... ok
+test_rechaza_la_pierna_si_el_original_no_la_menciona (test_traducir_catalogo.RevisionMuestraTests.test_rechaza_la_pierna_si_el_original_no_la_menciona) ... ok
+test_sentadilla_no_es_un_objeto (test_traducir_catalogo.RevisionMuestraTests.test_sentadilla_no_es_un_objeto) ... ok
+
+----------------------------------------------------------------------
+Ran 93 tests in 0.696s
+
+OK
+Codigo de salida: 0

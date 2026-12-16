@@ -93,6 +93,27 @@ export interface RutinaPendiente {
   numeroGeneracion?: number | null;
 }
 
+/** Etapa 9b-4 (RF-16): un texto explicativo por línea de la rutina. */
+export interface ExplicacionLinea {
+  lineaId: string;
+  ejercicio: string;
+  texto: string;
+}
+
+/**
+ * Etapa 9b-4 (RF-16): contrato de GET /api/Socio/{socioId}/prescripciones/{prescripcionId}/explicacion. Describe decisiones
+ * que ya tomó el motor; no cambia la rutina. `fuente` es "modelo" (redactado por el modelo local y verificado) o "plantilla"
+ * (texto estándar determinista); en ese caso `motivoPlantilla` indica la guarda (G1 a G5) o "modelo_no_disponible".
+ */
+export interface ExplicacionPrescripcion {
+  fuente: 'modelo' | 'plantilla';
+  modelo?: string | null;
+  motivoPlantilla?: string | null;
+  general: string;
+  lineas: ExplicacionLinea[];
+  aviso: string;
+}
+
 /** Etapa 7c: una línea de una rutina armada a mano, en el orden en que se hace. */
 export interface LineaRutinaManual {
   ejercicioId: string;

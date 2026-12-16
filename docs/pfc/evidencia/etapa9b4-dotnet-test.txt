@@ -1,0 +1,48 @@
+Etapa 9b-4 - explicacion de la rutina con el modelo local (RF-16), pruebas unitarias .NET
+Comando: dotnet test GymBro.Tests/GymBro.Tests.csproj --artifacts-path .tmp-artifacts --no-build
+Commit: d09beea215d23a7180658c6add40fc398f350daf (rama main, sin commitear: cambios de la 9b-4 en el arbol de trabajo)
+Estado del arbol de trabajo (git status --short):
+ M GymBro.Api/Controllers/PrescripcionesController.cs
+ M GymBro.Api/Program.cs
+ M GymBro.Api/appsettings.json
+ M GymBro.Domain/Repositories/IEjercicioRepository.cs
+ M GymBro.IA/main.py
+ M GymBro.Infrastructure/Repositories/EjercicioRepository.cs
+ M GymBro.Tests/PrescripcionBaselineServiceTests.cs
+ M GymBro.Tests/SesionEntrenamientoServiceTests.cs
+ M GymBro.Web/src/app/core/api/prescripciones.api.ts
+ M GymBro.Web/src/app/core/models/acceso.models.ts
+ M GymBro.Web/src/app/features/mi/mi-rutina.ts
+ M GymBro.Web/src/app/features/revisiones/revisiones-pendientes.ts
+ M docs/arquitectura/casos-de-uso.md
+ M docs/arquitectura/estado-implementacion.md
+ M docs/arquitectura/requisitos.md
+?? CLAUDE.md
+?? GymBro.Application/DTOs/ExplicacionDtos.cs
+?? GymBro.Application/Services/ExplicacionPrescripcionService.cs
+?? GymBro.Domain/Rules/ExplicadorPrescripcion.cs
+?? GymBro.IA/explicaciones.py
+?? GymBro.IA/test_explicaciones.py
+?? GymBro.Infrastructure/ExternalServices/GeneradorExplicacionesIa.cs
+?? GymBro.Tests.Integration/ExplicacionIntegracionTests.cs
+?? GymBro.Tests/ExplicacionServiceTests.cs
+?? GymBro.Tests/ExplicacionVerificarTests.cs
+?? GymBro.Tests/ExplicadorPrescripcionTests.cs
+?? GymBro.Web/src/app/features/mi/mi-rutina.spec.ts
+?? GymBro.Web/src/app/features/rutinas/explicacion-rutina.spec.ts
+?? GymBro.Web/src/app/features/rutinas/explicacion-rutina.ts
+?? docs/pfc/etapas/etapa-9b4-informe.md
+?? docs/pfc/evidencia/etapa9b4-dotnet-build.txt
+?? docs/pfc/evidencia/etapa9b4-dotnet-test-integracion.txt
+?? docs/pfc/evidencia/etapa9b4-dotnet-test.txt
+?? docs/pfc/evidencia/etapa9b4-ng-build.txt
+?? docs/pfc/evidencia/etapa9b4-ng-test.txt
+?? docs/pfc/evidencia/etapa9b4-python-test.txt
+Fecha: 2026-12-16 18:43:09 -03:00
+Nota: solo GymBro.Tests (unitarias). La integracion se guardo aparte en etapa9b4-dotnet-test-integracion.txt.
+------------------------------------------------------------
+Serie de pruebas para C:\Users\miguel\source\repos\GymBro\.tmp-artifacts\bin\GymBro.Tests\debug\GymBro.Tests.dll (.NETCoreApp,Version=v10.0)
+1 archivos de prueba en total coincidieron con el patrón especificado.
+
+Correctas! - Con error:     0, Superado:   449, Omitido:     0, Total:   449, Duración: 731 ms - GymBro.Tests.dll (net10.0)
+Codigo de salida: 0

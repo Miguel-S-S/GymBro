@@ -249,6 +249,7 @@ namespace GymBro.Tests
                 OrigenEjercicio? origen = null, AlcanceInactivos? inactivos = null) => throw new NotSupportedException();
             public Task<Ejercicio?> GetByIdAsync(Guid id, AlcanceInactivos? inactivos = null) => throw new NotSupportedException();
             public Task<IReadOnlyList<string>> GetZonasObjetivoAsync() => throw new NotSupportedException();
+            public Task<IReadOnlyList<string>> GetNombresPorZonasAsync(IReadOnlyCollection<string> zonas) => throw new NotSupportedException();
             // Etapa 9a-2: escritura de ejercicios propios (no se usa en estas pruebas).
             public Task<Ejercicio?> GetParaGestionAsync(Guid id) => throw new NotSupportedException();
             public Task<IReadOnlyList<(Guid Id, string Nombre)>> GetNombresVisiblesAsync(Guid gimnasioId) => throw new NotSupportedException();

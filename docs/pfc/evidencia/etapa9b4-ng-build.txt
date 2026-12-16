@@ -1,0 +1,74 @@
+Etapa 9b-4 - explicacion de la rutina con el modelo local (RF-16), build del cliente Angular
+Comando: npx ng build
+Commit: d09beea215d23a7180658c6add40fc398f350daf (rama main, sin commitear: cambios de la 9b-4 en el arbol de trabajo)
+Estado del arbol de trabajo (git status --short):
+ M GymBro.Api/Controllers/PrescripcionesController.cs
+ M GymBro.Api/Program.cs
+ M GymBro.Api/appsettings.json
+ M GymBro.Domain/Repositories/IEjercicioRepository.cs
+ M GymBro.IA/main.py
+ M GymBro.Infrastructure/Repositories/EjercicioRepository.cs
+ M GymBro.Tests/PrescripcionBaselineServiceTests.cs
+ M GymBro.Tests/SesionEntrenamientoServiceTests.cs
+ M GymBro.Web/src/app/core/api/prescripciones.api.ts
+ M GymBro.Web/src/app/core/models/acceso.models.ts
+ M GymBro.Web/src/app/features/mi/mi-rutina.ts
+ M GymBro.Web/src/app/features/revisiones/revisiones-pendientes.ts
+ M docs/arquitectura/casos-de-uso.md
+ M docs/arquitectura/estado-implementacion.md
+ M docs/arquitectura/requisitos.md
+?? CLAUDE.md
+?? GymBro.Application/DTOs/ExplicacionDtos.cs
+?? GymBro.Application/Services/ExplicacionPrescripcionService.cs
+?? GymBro.Domain/Rules/ExplicadorPrescripcion.cs
+?? GymBro.IA/explicaciones.py
+?? GymBro.IA/test_explicaciones.py
+?? GymBro.Infrastructure/ExternalServices/GeneradorExplicacionesIa.cs
+?? GymBro.Tests.Integration/ExplicacionIntegracionTests.cs
+?? GymBro.Tests/ExplicacionServiceTests.cs
+?? GymBro.Tests/ExplicacionVerificarTests.cs
+?? GymBro.Tests/ExplicadorPrescripcionTests.cs
+?? GymBro.Web/src/app/features/mi/mi-rutina.spec.ts
+?? GymBro.Web/src/app/features/rutinas/explicacion-rutina.spec.ts
+?? GymBro.Web/src/app/features/rutinas/explicacion-rutina.ts
+?? docs/pfc/etapas/etapa-9b4-informe.md
+?? docs/pfc/evidencia/etapa9b4-dotnet-build.txt
+?? docs/pfc/evidencia/etapa9b4-dotnet-test-integracion.txt
+?? docs/pfc/evidencia/etapa9b4-dotnet-test.txt
+?? docs/pfc/evidencia/etapa9b4-ng-build.txt
+?? docs/pfc/evidencia/etapa9b4-ng-test.txt
+?? docs/pfc/evidencia/etapa9b4-python-test.txt
+Fecha: 2026-12-16 18:45:33 -03:00
+------------------------------------------------------------
+❯ Building...
+✔ Building...
+Initial chunk files | Names                 |  Raw size | Estimated transfer size
+main-FTBISFEO.js    | main                  | 363.59 kB |                70.44 kB
+chunk-BXpVzuuf.js   | -                     | 343.51 kB |                88.18 kB
+styles-56MVVM6I.css | styles                |  25.10 kB |                 3.46 kB
+
+                    | Initial total         | 732.19 kB |               162.08 kB
+
+Lazy chunk files    | Names                 |  Raw size | Estimated transfer size
+chunk-BpWPI74V.js   | -                     |  44.68 kB |                 9.58 kB
+chunk-DIgJX5JJ.js   | ejercicios-catalogo   |  43.35 kB |                10.72 kB
+chunk-C902CdFg.js   | -                     |  41.08 kB |                 8.73 kB
+chunk-Bs-uPtX-.js   | socio-detalle         |  36.17 kB |                 8.92 kB
+chunk-CV6b11pY.js   | -                     |  35.86 kB |                 8.81 kB
+chunk-BJooq1mo.js   | cuotas                |  32.76 kB |                 7.61 kB
+chunk-BoF0Aptt.js   | -                     |  30.10 kB |                 7.11 kB
+chunk-C3bgF7Nj.js   | -                     |  29.39 kB |                 4.92 kB
+chunk-BheI_UNu.js   | mi-layout             |  29.34 kB |                 8.05 kB
+chunk-BAMwFtUw.js   | mi-asistencia         |  26.65 kB |                 8.89 kB
+chunk-C7Uqa5qV.js   | -                     |  26.53 kB |                 4.49 kB
+chunk-561CjFiI.js   | -                     |  22.67 kB |                 6.49 kB
+chunk-wq4f8pAK.js   | -                     |  15.21 kB |                 4.17 kB
+chunk-Bo5BSQcs.js   | revisiones-pendientes |  14.22 kB |                 4.45 kB
+chunk-CD4f2jDO.js   | mi-bienestar          |  14.15 kB |                 4.51 kB
+...and 42 more lazy chunks files. Use "--verbose" to show all the files.
+
+Application bundle generation complete. [8.359 seconds] - 2026-12-16T21:45:32.914Z
+
+Output location: C:\Users\miguel\source\repos\GymBro\GymBro.Web\dist\gymbro-web
+
+Codigo de salida: 0

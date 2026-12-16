@@ -18,13 +18,15 @@ namespace GymBro.Api.Controllers
         private readonly IPrescripcionBaselineService _baseline;
         private readonly IPrescripcionPiernasService _piernas;
         private readonly IRutinaManualService _manual;
+        private readonly IExplicacionPrescripcionService _explicacion;
 
         public PrescripcionesController(IPrescripcionBaselineService baseline, IPrescripcionPiernasService piernas,
-            IRutinaManualService manual)
+            IRutinaManualService manual, IExplicacionPrescripcionService explicacion)
         {
             _baseline = baseline;
             _piernas = piernas;
             _manual = manual;
+            _explicacion = explicacion;
         }
 
         /// <summary>
@@ -52,6 +54,15 @@ namespace GymBro.Api.Controllers
             var rutina = await _piernas.GenerarAsync(socioId);
             return Created($"api/Socio/{socioId}/prescripciones", rutina);
         }
+
+        /// <summary>
+        /// Etapa 9b-4 (RF-16): explicación de la rutina. Describe decisiones que ya tomó el motor; no cambia ningún valor ni
+        /// se guarda. La redacta el modelo local si está disponible y pasa las guardas; si no, es una plantilla determinista.
+        /// El Administrador de la Plataforma no tiene acceso (datos de salud).
+        /// </summary>
+        [HttpGet("{prescripcionId:guid}/explicacion")]
+        public async Task<IActionResult> Explicar(Guid socioId, Guid prescripcionId) =>
+            Ok(await _explicacion.ObtenerAsync(socioId, prescripcionId));
 
         /// <summary>
         /// Etapa 7c: rutina armada a mano (también para editar una existente, que se toma como punto de partida). Queda

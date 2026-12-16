@@ -10,11 +10,14 @@ import ollama
 from fastapi import Body, FastAPI, HTTPException
 from pydantic import BaseModel
 
+from explicaciones import router as router_explicaciones
 from sustitutos import router as router_sustitutos
 
 app = FastAPI(title="GymBro AI Microservice")
 # Etapa 9b-2: sustitutos de ejercicios con el modelo de lenguaje local (OLLAMA_MODELO_GENERACION).
 app.include_router(router_sustitutos)
+# Etapa 9b-4: redaccion de la explicacion de una rutina con el mismo modelo (solo recibe hechos, sin datos de salud).
+app.include_router(router_explicaciones)
 
 MODELO_EMBEDDINGS = os.environ.get("OLLAMA_MODELO_EMBEDDINGS", "nomic-embed-text")
 

@@ -12,12 +12,13 @@ import { AjusteEjercicio, DecisionRevision, RutinaEjercicio, RutinaPendiente } f
 import { mensajeDeError } from '../../core/util/api-error';
 import { RutinaEjercicioCard } from '../rutinas/rutina-ejercicio-card';
 import { AdvertenciasLimites } from './advertencias-limites';
+import { ExplicacionRutina } from '../rutinas/explicacion-rutina';
 import { SustitutosPanel } from './sustitutos-panel';
 
 /** Dueño y Personal Trainer: aprueban, editan o rechazan las rutinas generadas por la IA. */
 @Component({
   selector: 'app-revisiones-pendientes',
-  imports: [DatePipe, FormsModule, MatButtonModule, MatFormFieldModule, MatIconModule, MatInputModule, MatProgressBarModule, RutinaEjercicioCard, AdvertenciasLimites, SustitutosPanel],
+  imports: [DatePipe, FormsModule, MatButtonModule, MatFormFieldModule, MatIconModule, MatInputModule, MatProgressBarModule, RutinaEjercicioCard, AdvertenciasLimites, SustitutosPanel, ExplicacionRutina],
   template: `
     <div class="encabezado">
       <div><h1>Rutinas para revisar</h1><p class="subtitulo">{{ rutinas().length }} pendientes</p></div>
@@ -37,6 +38,8 @@ import { SustitutosPanel } from './sustitutos-panel';
           @if (r.observaciones) { <p class="meta">{{ r.observaciones }}</p> }
           <!-- Etapa 10a (R-LIM): solo aparece si hay violaciones; no bloquea. -->
           <app-advertencias-limites [violaciones]="r.advertenciasLimites ?? []" />
+          <!-- Etapa 9b-4 (RF-16): explicación de solo lectura de por qué quedó así la rutina. -->
+          <app-explicacion-rutina [socioId]="r.socioId" [rutinaId]="r.id" />
 
           @for (e of r.ejercicios; track e.id) {
             <app-rutina-ejercicio-card [ejercicio]="e" [editable]="editando() === r.id" />

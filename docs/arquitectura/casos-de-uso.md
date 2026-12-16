@@ -17,6 +17,9 @@ flowchart LR
   PT --- Se[Registrar sesiones]
   S((S)) --- Mi[Entrenar, historial, bienestar]
   S --- Q[Mostrar QR y ver cuotas]
+  D --- E[Consultar explicación de la rutina]
+  PT --- E
+  S --- E
 ```
 
 ## Acceso, gimnasios y personal
@@ -39,6 +42,7 @@ flowchart LR
 | Limitaciones articulares | D, PT, S | `GET/PUT /api/Socio/{id}/limitaciones-articulares` | exige consentimiento |
 | Generar rutina baseline o de piernas | D, PT, S | `POST /api/Socio/{id}/prescripciones/baseline` y `/piernas` | política de revisión del gimnasio |
 | Revisar rutina | D, PT asignado | `GET /api/revisiones/pendientes`, `POST /api/revisiones/{id}` | decisión Aprobada, Editada o Rechazada |
+| Consultar explicación de la rutina ("¿Por qué esta rutina?") | D, PT asignado, S (propia) | `GET /api/Socio/{id}/prescripciones/{prescripcionId}/explicacion` | SA 403 (RNF-01); socio o rutina no visible 404; no cambia la rutina ni se guarda; sin modelo o con una guarda fallida responde 200 con la plantilla (`fuente = "plantilla"`); auditoría `EXPLICACION_RUTINA` sin texto |
 | Sugerir sustitutos de una línea | D, PT asignado | `POST /api/revisiones/{id}/lineas/{linea}/sustitutos` | sugerencia no aplicada; no en el protocolo de piernas |
 | Registrar sesión y ver comparación | D, PT, S | `POST /api/Sesiones`, `GET /api/Sesiones/{id}`, `/comparacion`, `GET /api/Sesiones?socioId=` | solo con rutina vigente |
 | Bienestar diario | S (carga hoy o ayer); D, PT, S (historial) | `GET /api/bienestar/hoy`, `PUT /api/bienestar/{fecha}`, `GET /api/bienestar` | |

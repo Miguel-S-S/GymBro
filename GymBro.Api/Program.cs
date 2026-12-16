@@ -32,6 +32,14 @@ builder.Services.AddHttpClient<IGeneradorSustitutos, GeneradorSustitutosIa>(clie
     client.Timeout = TimeSpan.FromSeconds(builder.Configuration.GetValue<int?>("Ia:TiempoMaximoGeneracionSegundos") ?? 60);
 });
 
+// Etapa 9b-4 (RF-16): explicación de la rutina con el modelo local (GymBro.IA /explicar-prescripcion). Mismo tiempo máximo
+// que los sustitutos (Ia:TiempoMaximoGeneracionSegundos).
+builder.Services.AddHttpClient<IGeneradorExplicaciones, GeneradorExplicacionesIa>(client =>
+{
+    client.BaseAddress = new Uri(builder.Configuration["Ia:UrlBase"] ?? "http://127.0.0.1:8000");
+    client.Timeout = TimeSpan.FromSeconds(builder.Configuration.GetValue<int?>("Ia:TiempoMaximoGeneracionSegundos") ?? 60);
+});
+
 // Add services to the container.
 builder.Services.AddDbContext<GymBroDbContext>(options =>
     options.UseNpgsql(builder.Configuration.GetConnectionString("DefaultConnection"),
@@ -70,6 +78,9 @@ builder.Services.AddScoped<IPersonalService, PersonalService>();
 builder.Services.AddScoped<IVinculacionService, VinculacionService>();
 builder.Services.AddScoped<IRevisionPrescripcionService, RevisionPrescripcionService>();
 builder.Services.AddScoped<ISugerenciaSustitutosService, SugerenciaSustitutosService>();
+// Etapa 9b-4 (RF-16): explicación de la rutina. Términos prohibidos en "Explicacion:TerminosProhibidos" (por defecto en código).
+builder.Services.AddSingleton(builder.Configuration.GetSection(GymBro.Application.DTOs.ExplicacionConfig.Seccion).Get<GymBro.Application.DTOs.ExplicacionConfig>() ?? new GymBro.Application.DTOs.ExplicacionConfig());
+builder.Services.AddScoped<IExplicacionPrescripcionService, ExplicacionPrescripcionService>();
 builder.Services.AddSingleton(builder.Configuration.GetSection("Baseline").Get<BaselineConfig>() ?? new BaselineConfig());
 builder.Services.AddScoped<IBaselineRepository, BaselineRepository>();
 builder.Services.AddScoped<IPrescripcionBaselineService, PrescripcionBaselineService>();

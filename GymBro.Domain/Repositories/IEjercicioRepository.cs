@@ -31,6 +31,12 @@ namespace GymBro.Domain.Repositories
 
         Task<IReadOnlyList<string>> GetZonasObjetivoAsync();
 
+        /// <summary>
+        /// Etapa 9b-4: nombres de los ejercicios visibles para quien llama (filtro de tenant) cuya zona objetivo es una de
+        /// las indicadas, sin distinguir mayúsculas. Los usa la guarda G3 de la explicación de la rutina.
+        /// </summary>
+        Task<IReadOnlyList<string>> GetNombresPorZonasAsync(IReadOnlyCollection<string> zonas);
+
         // ---- Etapa 9a-2 y 9a-2b: gestión de ejercicios ----
 
         /// <summary>

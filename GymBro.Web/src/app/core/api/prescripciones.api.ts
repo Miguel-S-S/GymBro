@@ -1,7 +1,7 @@
 import { HttpClient } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { Observable } from 'rxjs';
-import { LimitacionesArticulares, RutinaManualRequest, RutinaPendiente } from '../models/acceso.models';
+import { ExplicacionPrescripcion, LimitacionesArticulares, RutinaManualRequest, RutinaPendiente } from '../models/acceso.models';
 import { API_BASE_URL } from './api.config';
 
 /**
@@ -34,6 +34,14 @@ export class PrescripcionesApi {
    */
   armarManual(socioId: string, rutina: RutinaManualRequest): Observable<RutinaPendiente> {
     return this.http.post<RutinaPendiente>(`${this.base}/Socio/${socioId}/prescripciones/manual`, rutina);
+  }
+
+  /**
+   * Etapa 9b-4 (RF-16): explicación de una rutina ("¿Por qué esta rutina?"). No cambia la rutina ni se guarda; la redacta
+   * el modelo local si está disponible, y si no es una plantilla estándar.
+   */
+  explicacion(socioId: string, prescripcionId: string): Observable<ExplicacionPrescripcion> {
+    return this.http.get<ExplicacionPrescripcion>(`${this.base}/Socio/${socioId}/prescripciones/${prescripcionId}/explicacion`);
   }
 
   /** Etapa 7d: limitaciones articulares del socio (rodilla y lumbar). */

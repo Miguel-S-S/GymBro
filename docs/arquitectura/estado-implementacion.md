@@ -16,6 +16,7 @@
 | Catálogo global y propio, equipamiento | `EjercicioGimnasioService`, `EquipamientoService` | `CatalogoGimnasioTests`, `AdministracionCatalogoTests` |
 | Búsqueda semántica con filtros duros y consulta por el cuerpo | `BuscadorSemanticoService`, `GymBro.IA/main.py` | `BusquedaSemanticaTests`, `test_main.py` (Etapa 9b-1) |
 | Sugerencia de sustitutos verificada en código (con generador falso) | `SugerenciaSustitutosService`, `sustitutos.py` | `SugerenciaSustitutosTests`, `test_sustitutos.py` (Etapa 9b-2) |
+| Explicación de la rutina (RF-16, Etapa 9b-4): hechos deterministas, plantilla siempre disponible, redacción opcional con el modelo local y guardas G1 a G5 en código; sin datos de salud hacia el modelo; el texto no se guarda (auditoría `EXPLICACION_RUTINA` sin texto). Verificada con un generador falso y Ollama reemplazado por un doble, incluida la integración contra PostgreSQL descartable: **no se probó con un modelo real** | `ExplicadorPrescripcion`, `ExplicacionPrescripcionService`, `GeneradorExplicacionesIa`, `PrescripcionesController` (`GET .../explicacion`), `GymBro.IA/explicaciones.py`, `explicacion-rutina.ts` | `ExplicadorPrescripcionTests`, `ExplicacionVerificarTests`, `ExplicacionServiceTests`, `test_explicaciones.py`, `ExplicacionIntegracionTests`, `explicacion-rutina.spec.ts`, `mi-rutina.spec.ts` (`etapa9b4-*`) |
 | Asistencia con QR firmado (2 minutos) y manual, idempotente | `AsistenciaService`, `TokenAsistencia` | `AsistenciaCuotasTests` (Etapa 11) |
 | Cuotas, pago manual y morosidad derivada; plataforma en solo lectura | `CuotaService`, `CuotaSocio` | `AsistenciaCuotasTests` |
 | KPIs K1 a K4 | `KpisProgresion` | `KpisProgresionTests`; recuperación de parámetros en `GeneradorSinteticoTests` |
@@ -52,14 +53,14 @@
 
 | Funcionalidad | Motivo | Referencia |
 |---|---|---|
-| — | Todo lo especificado está implementado o declarado como desviación o trabajo futuro | — |
+| Medición de fidelidad de la explicación (`GymBro.IA/evaluacion/evaluar_explicaciones.py`: % que pasa las guardas, % por guarda que falla, tiempo medio) | No estaba en los pasos pedidos de la 9b-4 y, además, se ejecuta solo con el PUNTO DE ESPERA 2 resuelto, sobre una base descartable con datos `Sintetico`. Hasta entonces el Cap. 4 informa la verificación con un modelo falso | `etapa-9b4-informe.md` (especificación 1.6) |
 
 ## Pendiente (acciones externas)
 
 | Pendiente | Responsable |
 |---|---|
 | PUNTO DE ESPERA 1: etiquetar `docs/pfc/evaluacion/banco-consultas.csv` y ejecutar la evaluación (recall@k, MRR) | Autores y Personal Trainer |
-| PUNTO DE ESPERA 2: prueba de hardware de Ollama, elección de `OLLAMA_MODELO_GENERACION` y medición de sustitutos | Autor |
+| PUNTO DE ESPERA 2: prueba de hardware de Ollama, elección de `OLLAMA_MODELO_GENERACION`, medición de sustitutos y de la fidelidad de la explicación (RF-16) | Autor |
 | Aplicar en `gymbro_db` las migraciones `Etapa11_AsistenciaYCuotas` y `Etapa10b1_PrediccionAbandono` | Desarrollador |
 | Ejecutar `rol-analitica.sql` con contraseñas reales; configurar `Asistencia:ClaveQr` | Desarrollador |
 | Ejecutar el generador sintético en la base de desarrollo del autor | Desarrollador |
@@ -70,6 +71,7 @@
 | Desviación | Motivo | Referencia |
 |---|---|---|
 | DV-19: el Dueño gestiona un solo gimnasio | `Usuario` tiene un único `GimnasioId` y el aislamiento multigimnasio se apoya en ese valor (claim `gimnasio_id` y filtros globales). Soportar varios gimnasios exige un gimnasio activo seleccionable o filtros por conjunto, con impacto en autorización y pruebas; el autor decidió el 09/12/2026 mantener un solo gimnasio. Se declara en los Capítulos 2 y 4 y pasa a trabajo futuro | Decisión del autor (09/12/2026); `Consolidacion 5` |
+| DV-17: explicación al Socio por RAG (caso b); se limita la 9b-2 al caso (a). **Resuelta por la Etapa 9b-4 (RF-16)**: el Socio, su Personal Trainer y el Dueño pueden pedir "¿Por qué esta rutina?". La explicación **no** usa recuperación sobre documentos (RAG): el modelo local solo redacta hechos deterministas de la propia rutina y su salida se verifica en código; sin modelo, o si falla una guarda, se responde con una plantilla determinista | Aceptada por los Profesores Orientadores en la Consolidación 5 (25/11/2026); resuelta en `etapa-9b4-informe.md` | `Consolidacion 5`; `etapa-9b4-informe.md` |
 | DV-14: aplicación de análisis sin SSO con el JWT | Fuera de alcance; usuario y contraseña de configuración | `etapa-12-informe.md` |
 | DV-16: cámara solo con `BarcodeDetector`; código de 60 caracteres incómodo de tipear | Compatibilidad de navegadores; alternativa manual | `etapa-11-informe.md` |
 | La plataforma ve nombre y apellido del socio en asistencia y cuotas | Regla 3 del pedido (todo lo que no sea dato de salud); proyección explícita sin datos de salud | `etapa-11-informe.md` (D-11-1) |
